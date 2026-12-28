@@ -20,6 +20,10 @@ public class ThemeItem {
     private String themePackage;
     private Drawable themeDrawable;
     private Context themeContext;
+    /** A curated preview preset is a color selection, not another installed APK. */
+    private int fixtureColorIndex=-1;
+    public int getFixtureColorIndex(){return fixtureColorIndex;}
+    public void setFixtureColorIndex(int index){fixtureColorIndex=index;}
 
     public String getThemeName() {
         return this.themeName;

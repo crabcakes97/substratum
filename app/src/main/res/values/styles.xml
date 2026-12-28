@@ -7,17 +7,40 @@
 
 <resources>
 
-    <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/colorPrimary</item>
+    <style name="AppTheme" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/foundry_primary</item>
         <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
-        <item name="colorAccent">@color/colorAccent</item>
+        <item name="colorOnPrimary">@color/foundry_on_primary</item>
+        <item name="colorSecondary">@color/foundry_primary</item>
+        <item name="colorOnSecondary">@color/foundry_on_primary</item>
+        <item name="colorSurface">@color/foundry_surface</item>
+        <item name="colorOnSurface">@color/foundry_on_surface</item>
+        <item name="colorSurfaceVariant">@color/foundry_surface_container</item>
+        <item name="colorOnSurfaceVariant">@color/foundry_on_variant</item>
+        <item name="colorPrimaryContainer">@color/foundry_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/foundry_on_container</item>
+        <item name="colorOutline">@color/foundry_outline</item>
+        <item name="android:colorAccent">@color/foundry_primary</item>
+        <item name="colorAccent">@color/foundry_primary</item>
         <item name="android:windowBackground">@color/window_bg</item>
         <item name="android:navigationBarColor">@color/navigationBarColor</item>
+        <item name="android:navigationBarDividerColor">@color/navigation_bar_divider</item>
         <item name="android:statusBarColor">@color/statusBarColor</item>
         <item name="android:windowLightStatusBar">@bool/windowLightStatusBar</item>
+        <item name="android:windowLightNavigationBar">@bool/windowLightNavigationBar</item>
         <item name="android:toolbarStyle">@style/ToolbarTheme</item>
         <item name="preferenceTheme">@style/PreferenceThemeOverlay</item>
         <item name="colorControlHighlight">@color/colorRipple</item>
+    </style>
+
+    <style name="FoundryNavigationIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
+        <item name="android:color">@color/foundry_primary_container</item>
+        <item name="shapeAppearance">@style/FoundryNavigationIndicatorShape</item>
+    </style>
+
+    <style name="FoundryNavigationIndicatorShape" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">50%</item>
     </style>
 
     <style name="AppTheme.AppBarOverlay" parent="ThemeOverlay.AppCompat.Dark.ActionBar" />

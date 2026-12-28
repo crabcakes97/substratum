@@ -162,8 +162,8 @@ public final class OmsReadOnlyProbe {
         String conflict=null;
         for(OmsInventory.Entry e:entries){
             if(e.target.equals(target)&&e.state==OmsInventory.State.ENABLED&&!e.packageName.equals(pkg)&&
-                (e.packageName.startsWith("org.cronch.generated.o")||e.packageName.equals("org.cronch.fixtures.purpletheme.overlay")))
-                conflict="Disable the original purple or 1026 generated overlay in its original app first: "+e.packageName;
+                (e.packageName.startsWith("org.cronch.generated.o")||e.packageName.startsWith("org.cronch.foundry.o")||e.packageName.equals("org.cronch.fixtures.purpletheme.overlay")))
+                conflict="Disable the earlier verified test overlay in its original app first: "+e.packageName;
         }
         OmsInventory.Entry entry=findTargeted(listed,pkg,target,user);
         if(entry==null)return new FoundryStatus(false,false,conflict);

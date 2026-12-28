@@ -10,7 +10,7 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.view.View;
 import androidx.appcompat.app.AppCompatDelegate;
-import androidx.preference.CheckBoxPreference;
+import androidx.preference.SwitchPreferenceCompat;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceCategory;
 import androidx.preference.PreferenceFragmentCompat;
@@ -20,7 +20,7 @@ public class ModernSettingsFragment extends PreferenceFragmentCompat {
     @Override public void onCreatePreferences(Bundle state,String key) {
         setPreferencesFromResource(R.xml.preference_fragment,key);
         Preference about=findPreference("about_substratum");
-        if(about!=null){about.setTitle("Overlay Foundry version");about.setSummary("Overlay Foundry 1027 • CRONCH Labs / crabcakes97");about.setIcon(R.mipmap.foundry_launcher);
+        if(about!=null){about.setTitle("Overlay Foundry version");about.setSummary("Overlay Foundry 1028 • CRONCH Labs / crabcakes97");about.setIcon(R.mipmap.foundry_launcher);
             about.setOnPreferenceClickListener(p->{showAbout();return true;});}
         Preference platform=findPreference("system_platform");
         if(platform!=null)platform.setSummary("Android "+Build.VERSION.RELEASE+" / API "+Build.VERSION.SDK_INT+"\n"+Build.MANUFACTURER+" "+Build.MODEL);
@@ -31,7 +31,7 @@ public class ModernSettingsFragment extends PreferenceFragmentCompat {
             Uri.parse("package:"+requireContext().getPackageName()))));
         click("app_theme",this::showThemeSheet);
         updateThemeSummary();
-        click("grid_style_cards_count",()->new AlertDialog.Builder(requireContext()).setTitle(R.string.grid_size_title)
+        click("grid_style_cards_count",()->new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.grid_size_title)
             .setItems(new String[]{"1 column","2 columns","3 columns"},(d,which)->{
                 getPreferenceManager().getSharedPreferences().edit().putInt("grid_style_cards_count",which+1).apply();
                 updateGridSummary();
@@ -40,7 +40,7 @@ public class ModernSettingsFragment extends PreferenceFragmentCompat {
         Preference shizuku=findPreference("about_andromeda");
         if(shizuku!=null){shizuku.setTitle("Shizuku • Wireless OMS");shizuku.setSummary("Upcoming • Android 11+ wireless debugging");
             shizuku.setVisible(true);shizuku.setEnabled(true);
-            shizuku.setOnPreferenceClickListener(item->{new AlertDialog.Builder(requireContext())
+            shizuku.setOnPreferenceClickListener(item->{new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
                 .setTitle("Shizuku • Wireless OMS").setMessage("Feature preview — planned connection through Android wireless debugging and user-approved pairing. Root is the current working transport. Shizuku integration is not yet available.")
                 .setPositiveButton(android.R.string.ok,null).show();return true;});}
         Preference status=findPreference("system_status");
@@ -61,7 +61,7 @@ public class ModernSettingsFragment extends PreferenceFragmentCompat {
         }
         PreferenceCategory cronch=new PreferenceCategory(requireContext());cronch.setTitle("CRONCH Labs");
         getPreferenceScreen().addPreference(cronch);
-        CheckBoxPreference inventory=new CheckBoxPreference(requireContext());
+        SwitchPreferenceCompat inventory=new SwitchPreferenceCompat(requireContext());
         inventory.setKey("cronch_all_overlays");inventory.setTitle("Show system overlay inventory");
         inventory.setSummary("Include OEM, Material You and carrier overlays in Manager for inspection");
         inventory.setDefaultValue(false);cronch.addPreference(inventory);
@@ -69,7 +69,7 @@ public class ModernSettingsFragment extends PreferenceFragmentCompat {
         diagnostics.setSummary("Service, help, list and root checks");
         cronch.addPreference(diagnostics);diagnostics.setOnPreferenceClickListener(p->{
             startActivity(new Intent(requireContext(),OmsDiagnosticsActivity.class));return true;});
-        Preference fixture=new Preference(requireContext());fixture.setTitle("CRONCH Purple test theme");fixture.setSummary("Install and manage the signed color preview fixture");
+        Preference fixture=new Preference(requireContext());fixture.setTitle("CRONCH Color Preview kit");fixture.setSummary("Manage the signed preview target and five built-in presets");
         cronch.addPreference(fixture);fixture.setOnPreferenceClickListener(p->{ThemeCompilerActions.show(requireActivity(),FixtureActions.THEME,FixtureActions.TARGET);return true;});
         Preference install=new Preference(requireContext());install.setTitle("Install theme / overlay APK");
         install.setSummary("Choose a local APK; Android confirms installation.");
@@ -87,7 +87,7 @@ public class ModernSettingsFragment extends PreferenceFragmentCompat {
         Preference p=findPreference("app_theme");if(p==null)return;
         String selected=getPreferenceManager().getSharedPreferences().getString("app_theme","auto");
         int label="dark".equals(selected)?R.string.app_theme_dark:"light".equals(selected)?R.string.app_theme_disabled:R.string.app_theme_auto;
-        p.setSummary(getString(R.string.app_theme_text,getString(label)));
+        p.setSummary(getString(R.string.app_theme_text,getString(label))+" • Material You app colors");
     }
     private void updateGridSummary(){
         Preference p=findPreference("grid_style_cards_count");if(p!=null)p.setSummary(getString(R.string.grid_size_text,getPreferenceManager().getSharedPreferences().getInt("grid_style_cards_count",1),1));
@@ -123,22 +123,22 @@ public class ModernSettingsFragment extends PreferenceFragmentCompat {
         Preference p=findPreference(key);if(p!=null)p.setOnPreferenceClickListener(item->{action.run();return true;});
     }
     private void showNotes(){
-        new AlertDialog.Builder(requireContext()).setTitle("CRONCH Labs 🐔")
-            .setMessage("Original Substratum dashboard, theme cards and preference assets restored. Purple-and-amber Foundry icon, original circular theme menu, and one-confirmation native package-manager install/apply for locally compiled overlays. Build 1026 physically compiled, signed, installed, enabled and disabled blue, pink and green on Moto Android 16; this new automatic transaction still requires device validation.\n\n"
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext()).setTitle("CRONCH Labs 🐔")
+            .setMessage("Material You app-side dynamic colors, rounded theme cards and compact artwork, original navigation and circular theme menu, and one-confirmation native install/apply for locally compiled overlays. Five presets use the same controlled preview target. Build 1026 physically compiled, signed, installed, enabled and disabled blue, pink and green on Moto Android 16; this new automatic transaction still requires device validation.\n\n"
               +"Original Projekt Substratum developers, Layers contributors and translators retained. Modernization by CRONCH Labs / crabcakes97. GPL-3.0-or-later.\n\n"
               +"System theme policy remains enforced. Legacy Andromeda, Sungstratum and Interfacer automation is not used. General legacy formats remain in development; modern public scalar values can use the on-device compiler.")
             .setPositiveButton(android.R.string.ok,null).show();
     }
     private void showAbout(){
         View v=getLayoutInflater().inflate(R.layout.about_substratum_sheet_dialog,null);
-        v.findViewById(R.id.contributors).setOnClickListener(w->new AlertDialog.Builder(requireContext()).setTitle("Contributors")
+        v.findViewById(R.id.contributors).setOnClickListener(w->new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext()).setTitle("Contributors")
             .setItems(getResources().getStringArray(R.array.substratum_contributors),null).setPositiveButton(android.R.string.ok,null).show());
-        v.findViewById(R.id.layers_contributors).setOnClickListener(w->new AlertDialog.Builder(requireContext()).setTitle("Layers contributors")
+        v.findViewById(R.id.layers_contributors).setOnClickListener(w->new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext()).setTitle("Layers contributors")
             .setItems(getResources().getStringArray(R.array.layers_contributors),null).setPositiveButton(android.R.string.ok,null).show());
         v.findViewById(R.id.github_source).setOnClickListener(w->startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/crabcakes97/substratum"))));
         v.findViewById(R.id.team).setOnClickListener(w->showNotes());
         v.findViewById(R.id.translators).setOnClickListener(w->showNotes());
-        new AlertDialog.Builder(requireContext()).setTitle("Overlay Foundry by CRONCH Labs").setView(v)
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext()).setTitle("Overlay Foundry by CRONCH Labs").setView(v)
             .setPositiveButton(android.R.string.ok,null).show();
     }
 }

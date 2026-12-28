@@ -7,18 +7,8 @@
 
 <resources>
 
-    <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/colorPrimary</item>
-        <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
-        <item name="colorAccent">@color/colorAccent</item>
-        <item name="android:windowBackground">@color/window_bg</item>
-        <item name="android:navigationBarColor">@color/navigationBarColor</item>
-        <item name="android:navigationBarDividerColor">@color/navigation_bar_divider</item>
-        <item name="android:statusBarColor">@color/statusBarColor</item>
-        <item name="android:windowLightStatusBar">@bool/windowLightStatusBar</item>
-        <item name="android:windowLightNavigationBar">@bool/windowLightNavigationBar</item>
-        <item name="preferenceTheme">@style/PreferenceThemeOverlay.v14.Material</item>
-    </style>
+    <!-- AppTheme is intentionally defined only in values/styles.xml; inheriting a
+         qualified legacy AppCompat theme broke Material navigation on API 27+. -->
 
     <style name="AppTheme.InformationActivity" parent="AppTheme">
         <item name="android:windowActionBarOverlay">true</item>

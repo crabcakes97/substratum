@@ -6,22 +6,22 @@
   -->
 
 <resources>
-    <color name="colorPrimary">#FFF</color>
-    <color name="colorPrimaryDark">#f4f4f4</color>
-    <color name="colorAccent">#8051B8</color>
+    <color name="colorPrimary">@color/foundry_surface</color>
+    <color name="colorPrimaryDark">@color/foundry_surface</color>
+    <color name="colorAccent">@color/foundry_primary</color>
     <color name="colorRipple">#73777777</color>
-    <color name="navigationBarColor">#ff000000</color>
-    <color name="statusBarColor">@color/colorPrimaryDark</color>
+    <color name="navigationBarColor">@color/foundry_surface</color>
+    <color name="statusBarColor">@color/foundry_surface</color>
 
     <color name="lunchbar_background">@android:color/white</color>
     <color name="lunchbar_text">@android:color/black</color>
 
     <drawable name="bottombar_bar_background">@color/colorPrimary</drawable>
-    <color name="bottombar_icon_inactive_tint">#64000000</color>
+    <color name="bottombar_icon_inactive_tint">@color/foundry_on_variant</color>
 
     <color name="main_activity_alert_button_color">#df3b3b3b</color>
 
-    <color name="floatui_dialog_background">#ffffff</color>
+    <color name="floatui_dialog_background">@color/foundry_surface_container</color>
     <color name="floatui_dialog_button_color">@color/colorAccent</color>
 
     <color name="bottom_sheet_dialog_background">@color/main_screen_card_background</color>
@@ -77,29 +77,29 @@
     <color name="showcase_card_text">@android:color/white</color>
     <color name="showcase_card_installed_text">#d0ffffff</color>
 
-    <color name="main_screen_card_background">#fffafafa</color>
-    <color name="main_screen_card_theme_title">#ff000000</color>
-    <color name="main_screen_card_theme_title_special">#ffffffff</color>
-    <color name="main_screen_card_theme_author_special">#d0ffffff</color>
-    <color name="theme_card_background">@color/main_screen_card_background</color>
+    <color name="main_screen_card_background">@color/foundry_surface_container</color>
+    <color name="main_screen_card_theme_title">@color/foundry_on_surface</color>
+    <color name="main_screen_card_theme_title_special">@color/foundry_on_surface</color>
+    <color name="main_screen_card_theme_author_special">@color/foundry_on_variant</color>
+    <color name="theme_card_background">@color/foundry_surface_container</color>
 
     <color name="wallpaper_bg_background">@android:color/black</color>
 
-    <color name="theme_information_background">#ffeeeeee</color>
-    <color name="theme_information_card_subtext">@android:color/darker_gray</color>
+    <color name="theme_information_background">@color/foundry_surface</color>
+    <color name="theme_information_card_subtext">@color/foundry_on_variant</color>
 
     <color name="settings_title_color">@color/colorAccent</color>
 
-    <color name="material_drawer_icon_color">#ff000000</color>
+    <color name="material_drawer_icon_color">@color/foundry_on_surface</color>
 
     <color name="overlay_installed_not_active">#ff4081</color>
     <color name="overlay_installed_list_entry">#00c853</color>
     <color name="overlay_not_enabled_list_entry">#ef6c00</color>
-    <color name="overlay_not_installed_list_entry">#4c000000</color>
+    <color name="overlay_not_installed_list_entry">@color/foundry_on_surface</color>
     <color name="overlay_update_available">#d4b400</color>
     <color name="overlay_update_not_needed">#008c3a</color>
 
-    <color name="window_bg">@android:color/background_light</color>
+    <color name="window_bg">@color/foundry_surface</color>
     <color name="window_bg_glass">#c8000000</color>
     <color name="cropper_bg_glass">#c8000000</color>
 
@@ -111,11 +111,11 @@
     <color name="slide_6">#f9da7c</color>
 
     <color name="fab_icon_success">#00c853</color>
-    <color name="fab_menu_background_card">#ffffffff</color>
-    <color name="fab_menu_icon_color">#ff000000</color>
-    <color name="fab_menu_text_color">#de000000</color>
+    <color name="fab_menu_background_card">@color/foundry_surface_container</color>
+    <color name="fab_menu_icon_color">@color/foundry_on_surface</color>
+    <color name="fab_menu_text_color">@color/foundry_on_surface</color>
     <color name="fab_menu_divider">#4a000000</color>
-    <color name="fab_background_color">@color/colorAccent</color>
+    <color name="fab_background_color">@color/foundry_primary_container</color>
 
     <color name="app_shortcut_icon_color">#ffffffff</color>
     <color name="app_shortcut_icon_background_color">@color/substratum_blue</color>

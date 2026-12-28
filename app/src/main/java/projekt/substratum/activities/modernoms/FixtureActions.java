@@ -35,11 +35,12 @@ public final class FixtureActions {
             return ss.length==1&&CERT.equals(hex(MessageDigest.getInstance("SHA-256").digest(ss[0].toByteArray())));
         }catch(Exception ex){return false;}
     }
+    public static boolean previewReady(Context c){return verified(c,TARGET)&&verified(c,THEME);}
     public static boolean ready(Context c){for(String p:PKGS)if(!verified(c,p))return false;return true;}
     public static String status(Context c){StringBuilder b=new StringBuilder();for(int i=0;i<PKGS.length;i++)b.append(verified(c,PKGS[i])?"✓ ":"○ ").append(FILES[i]).append('\n');return b.toString();}
     public static void installDialog(Activity host){
-        String[] rows=new String[3];for(int i=0;i<3;i++)rows[i]=(verified(host,PKGS[i])?"Installed • ":"Install • ")+FILES[i].replace(".apk","");
-        new AlertDialog.Builder(host).setTitle("CRONCH Purple theme package")
+        String[] rows=new String[3];for(int i=0;i<3;i++)rows[i]=(verified(host,PKGS[i])?"Installed • ":"Install • ")+FILES[i].replace(".apk","")+(i==2?" (optional legacy overlay)":"");
+        new AlertDialog.Builder(host).setTitle("CRONCH Color Preview • two required APKs")
             .setItems(rows,(d,i)->{if(verified(host,PKGS[i])){Toast.makeText(host,"Already installed and signed correctly",Toast.LENGTH_SHORT).show();return;}install(host,i);})
             .setNegativeButton(android.R.string.cancel,null).show();
     }

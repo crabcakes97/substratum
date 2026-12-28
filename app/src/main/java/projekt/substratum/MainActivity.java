@@ -420,9 +420,14 @@ public class MainActivity extends AppCompatActivity implements
         toolbar=binding.toolbar;bottomBar=binding.bottomBar;
         setSupportActionBar(toolbar);supportActionBar=getSupportActionBar();
         prefs.edit().putBoolean("root_access",projekt.substratum.activities.modernoms.ModernOmsFragment.hasVerifiedRoot())
-            .putBoolean("oms_state",projekt.substratum.activities.modernoms.ModernOmsFragment.hasVerifiedOms())
-            .putBoolean("grid_layout",true).apply();
+            .putBoolean("oms_state",projekt.substratum.activities.modernoms.ModernOmsFragment.hasVerifiedOms()).apply();
         bottomBar.setLabelVisibilityMode(LabelVisibilityMode.LABEL_VISIBILITY_LABELED);
+        bottomBar.setItemActiveIndicatorEnabled(true);
+        bottomBar.setItemActiveIndicatorColor(android.content.res.ColorStateList.valueOf(getColor(R.color.foundry_primary_container)));
+        toolbar.setBackgroundColor(getColor(R.color.foundry_surface));
+        actionbarTitle.setTextColor(getColor(R.color.foundry_on_surface));
+        actionbarContent.setTextColor(getColor(R.color.foundry_on_variant));
+        bottomBar.setBackgroundColor(getColor(R.color.foundry_surface_container));
         bottomBar.setSaveEnabled(false);
         bottomBar.setOnNavigationItemSelectedListener(i->{openModernTab(i.getItemId());return true;});
         int selected=state==null?R.id.tab_themes:state.getInt(SELECTED_TAB_ITEM,R.id.tab_themes);

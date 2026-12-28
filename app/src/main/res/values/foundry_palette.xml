@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Foundry looks at public Android palette resources; no global changes. -->
+    <color name="foundry_surface">#FFFBFE</color>
+    <color name="foundry_surface_container">#F1EDF4</color>
+    <color name="foundry_on_surface">#201D26</color>
+    <color name="foundry_on_variant">#524C5B</color>
+    <color name="foundry_primary">#7148A4</color>
+    <color name="foundry_on_primary">#FFFFFF</color>
+    <color name="foundry_primary_container">#EBDCFF</color>
+    <color name="foundry_on_container">#281442</color>
+    <color name="foundry_outline">#79737D</color>
+    <color name="foundry_brand">#8051B8</color>
+    <color name="foundry_brand_gold">#FFCC73</color>
+</resources>

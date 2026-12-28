@@ -37,8 +37,8 @@ android {
         minSdk = 31
         // Read-only modern QA preview; original manifest retained for reference.
         targetSdk = 35
-        versionCode = 1027
-        versionName = "1027"
+        versionCode = 1029
+        versionName = "1029"
         buildConfigField("java.util.Date", "buildTime", "new java.util.Date(${(System.getenv("SOURCE_DATE_EPOCH")?.toLongOrNull() ?: 0L) * 1000L}L)")
         buildConfigField("String", "GIT_HASH", "\"${gitHash()}\"")
 
@@ -63,7 +63,7 @@ android {
     }
     buildTypes {
         getByName("debug") {
-            applicationIdSuffix = ".cronchqa.stage10"
+            applicationIdSuffix = ".cronchqa.stage11"
             versionNameSuffix = "-foundry"
         }
         getByName("release") {
@@ -91,7 +91,7 @@ dependencies {
     implementation("com.android.tools.build:apksig:8.7.3")
     implementation("com.github.bumptech.glide:glide:4.16.0")
     implementation("com.github.recruit-lifestyle:FloatingView:2.4.4")
-    implementation("com.google.android.material:material:1.1.0")
+    implementation("com.google.android.material:material:1.12.0")
     implementation("com.gordonwong:material-sheet-fab:1.2.1")
     implementation("com.jaredrummler:animated-svg-view:1.0.6")
     implementation("com.mikepenz:aboutlibraries:7.0.0@aar") {

@@ -4,7 +4,7 @@ package projekt.substratum.modernoms;
  * exact user and stream size. No root escalation or installer policy flags here. */
 public final class FoundryInstallPlan {
     private FoundryInstallPlan(){}
-    public static boolean generated(String id){return id!=null&&id.matches("org\\.cronch\\.foundry\\.o[0-9a-f]{24}");}
+    public static boolean generated(String id){return id!=null&&id.matches("org\\.cronch\\.foundry1028\\.o[0-9a-f]{24}");}
     public static String install(int user,String pkg,int size){
         require(user,pkg);if(size<=0||size>16*1024*1024)throw new IllegalArgumentException("Unexpected generated APK size");
         return "/system/bin/pm install -r --user "+user+" --pkg "+pkg+" -S "+size+" -";

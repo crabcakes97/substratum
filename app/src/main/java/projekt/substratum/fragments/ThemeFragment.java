@@ -80,19 +80,29 @@ public class ThemeFragment extends Fragment {
     private static ArrayList<ThemeItem> prepareData(Map<String, String[]> map,
                                                     Context context) {
         ArrayList<ThemeItem> themes = new ArrayList<>();
-        for (int i = 0; i < map.size(); i++) {
-            ThemeItem themeItem = new ThemeItem();
-            themeItem.setThemeName(map.keySet().toArray()[i].toString());
-            themeItem.setThemeAuthor(map.get(map.keySet().toArray()[i].toString())[0]);
-            themeItem.setThemePackage(map.get(map.keySet().toArray()[i].toString())[1]);
-            try {
-                themeItem.setThemeDrawable(
-                        Packages.getPackageHeroImage(
-                                context, map.get(map.keySet().toArray()[i].toString())[1], true));
-            } catch (Exception ignored) {
+        boolean modern=android.os.Build.VERSION.SDK_INT>=31;
+        String kit=projekt.substratum.activities.modernoms.FixtureActions.THEME;
+        if(modern){
+            String[] names={"CRONCH Purple","CRONCH Blue","CRONCH Rose","CRONCH Green","CRONCH Amber"};
+            int[] artwork={R.drawable.foundry_palette_purple,R.drawable.foundry_palette_blue,R.drawable.foundry_palette_rose,R.drawable.foundry_palette_green,R.drawable.foundry_palette_amber};
+            String[] colors=projekt.substratum.activities.modernoms.ThemeCompilerActions.COLOR_VALUES;
+            boolean ready=projekt.substratum.activities.modernoms.FixtureActions.previewReady(context);
+            String query=MainActivity.userInput==null?"":MainActivity.userInput.toLowerCase(java.util.Locale.ROOT).trim();
+            for(int n=0;n<names.length;n++){
+                if(!query.isEmpty()&&!names[n].toLowerCase(java.util.Locale.ROOT).contains(query)&&!"color preview cronch labs".contains(query))continue;
+                ThemeItem card=new ThemeItem();card.setThemeName(names[n]);card.setThemeAuthor(ready?"Color Preview • "+colors[n]+" • preset":"Color Preview • setup required");
+                card.setThemePackage(kit);card.setFixtureColorIndex(n);
+                card.setThemeDrawable(context.getDrawable(artwork[n]));card.setContext(context);themes.add(card);
             }
-            themeItem.setContext(context);
-            themes.add(themeItem);
+        }
+        for(Map.Entry<String,String[]> entry:map.entrySet()){
+            String[] info=entry.getValue();if(info==null||info.length<2)continue;
+            if(modern&&kit.equals(info[1]))continue;
+            ThemeItem item=new ThemeItem();item.setThemeName(entry.getKey());item.setThemeAuthor(info[0]);item.setThemePackage(info[1]);item.setContext(context);
+            android.graphics.drawable.Drawable hero=null;
+            try{hero=Packages.getPackageHeroImage(context,info[1],true);}catch(Exception ignored){}
+            if(hero==null||(hero instanceof android.graphics.drawable.ColorDrawable&&((android.graphics.drawable.ColorDrawable)hero).getColor()==android.graphics.Color.TRANSPARENT))hero=context.getDrawable(R.drawable.foundry_palette_purple);
+            item.setThemeDrawable(hero);themes.add(item);
         }
         return themes;
     }
@@ -117,7 +127,7 @@ public class ThemeFragment extends Fragment {
         ImageView cardViewImage = themeFragment.cardView.findViewById(R.id.no_themes_installed);
 
         if (substratumPackages != null) {
-            if (substratumPackages.isEmpty()) {
+            if (themeItems == null || themeItems.isEmpty()) {
                 if ((((MainActivity) activity).searchView != null) &&
                         !((MainActivity) activity).searchView.isIconified()) {
                     if (!MainActivity.userInput.isEmpty()) {
@@ -189,7 +199,7 @@ public class ThemeFragment extends Fragment {
         themeFragment.swipeRefreshLayout.setEnabled(android.os.Build.VERSION.SDK_INT>=31);
         if(activity instanceof MainActivity) {
             ((MainActivity)activity).actionbarContent.setVisibility(View.VISIBLE);
-            ((MainActivity)activity).actionbarContent.setText(themeItems==null?"Themes":themeItems.size()+" installed themes");
+            ((MainActivity)activity).actionbarContent.setText(themeItems==null?"Themes":themeItems.size()+" themes & presets");
         }
     }
 

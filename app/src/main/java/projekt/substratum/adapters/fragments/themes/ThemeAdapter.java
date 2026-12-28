@@ -73,14 +73,30 @@ public class ThemeAdapter extends RecyclerView.Adapter<ThemeAdapter.ViewHolder> 
         viewHolderBinding.themeCard.setOnClickListener(
                 v -> {
                     if(Build.VERSION.SDK_INT>=31){
+                        if(themeItem.getFixtureColorIndex()>=0&&!projekt.substratum.activities.modernoms.FixtureActions.previewReady(v.getContext())){
+                            if(themeItem.getContext() instanceof android.app.Activity){
+                                android.app.Activity host=(android.app.Activity)themeItem.getContext();
+                                new com.google.android.material.dialog.MaterialAlertDialogBuilder(host).setTitle(themeItem.getThemeName()+" • preview setup")
+                                    .setMessage("Install the signed Color Preview and theme APKs to test these five accent presets. The precompiled legacy overlay is optional. They change only the Color Preview app, not the system palette.")
+                                    .setPositiveButton("Set up preview",(d,w)->projekt.substratum.activities.modernoms.FixtureActions.installDialog(host))
+                                    .setNegativeButton(android.R.string.cancel,null).show();
+                            }
+                            return;
+                        }
                         Intent i=new Intent(v.getContext(),projekt.substratum.activities.modernoms.ModernThemeActivity.class);
                         i.putExtra("theme_package",themeItem.getThemePackage());i.putExtra("theme_name",themeItem.getThemeName());
+                        if(themeItem.getFixtureColorIndex()>=0)i.putExtra("fixture_color_index",themeItem.getFixtureColorIndex());
                         v.getContext().startActivity(i);
                     } else Theming.launchTheme(this.context, themeItem.getThemePackage());
                 });
 
         viewHolderBinding.themeCard.setOnLongClickListener(view -> {
             if(Build.VERSION.SDK_INT>=31){
+                if(themeItem.getFixtureColorIndex()>=0){
+                    new com.google.android.material.dialog.MaterialAlertDialogBuilder(view.getContext()).setTitle(themeItem.getThemeName())
+                        .setMessage("CRONCH Labs • QA palette preset. All five colors use the same signed Color Preview target. Does not change system colors.")
+                        .setPositiveButton(android.R.string.ok,null).show();return true;
+                }
                 new android.app.AlertDialog.Builder(view.getContext()).setTitle(themeItem.getThemeName())
                     .setMessage(themeItem.getThemeAuthor()+"\n"+themeItem.getThemePackage())
                     .setPositiveButton("App info",(d,w)->view.getContext().startActivity(new Intent(

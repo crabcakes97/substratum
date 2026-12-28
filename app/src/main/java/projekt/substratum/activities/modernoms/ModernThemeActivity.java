@@ -2,6 +2,14 @@
 package projekt.substratum.activities.modernoms;
 import android.os.Bundle;
 import android.content.pm.ResolveInfo;
+import android.content.res.ColorStateList;
+import android.content.res.Configuration;
+import android.graphics.*;
+import android.graphics.drawable.*;
+import androidx.core.graphics.ColorUtils;
+import androidx.core.widget.CompoundButtonCompat;
+import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.appbar.CollapsingToolbarLayout;
 import android.view.*;
 import android.widget.*;
 import androidx.appcompat.app.AppCompatActivity;
@@ -23,25 +31,65 @@ public final class ModernThemeActivity extends AppCompatActivity {
     private final List<String> targets=new ArrayList<>(),extras=new ArrayList<>();
     private final Map<String,Integer> choices=new HashMap<>();
     private final Map<String,String> status=new HashMap<>();
+    private final Map<String,projekt.substratum.modernoms.OmsInventory.Entry> knownConflicts=new HashMap<>();
     private MaterialSheetFab<FloatingActionMenu> actionSheet;
     private RecyclerView recycler;private FloatingActionMenu fab;private boolean loading,refreshAgain;
-    private TextView selectionText;
+    private TextView selectionText,heroKicker;
+    private ImageView heroImage,heroPreview;
+    private CollapsingToolbarLayout collapsing;
+    private Palette palette;
+    private String themeName;
+    private static final String[] PRESETS={"CRONCH Purple","CRONCH Blue","CRONCH Rose","CRONCH Green","CRONCH Amber"};
+    private static final int[] SWATCHES={0xFFC59BFF,0xFF4C9DFF,0xFFFF77B7,0xFF42C878,0xFFFFC04C};
+    private static final int[] PRESET_ART={R.drawable.foundry_palette_purple,R.drawable.foundry_palette_blue,R.drawable.foundry_palette_rose,R.drawable.foundry_palette_green,R.drawable.foundry_palette_amber};
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
         theme=getIntent().getStringExtra("theme_package");String name=getIntent().getStringExtra("theme_name");
         boolean valid=false;
         if(theme!=null)for(ResolveInfo info:Packages.getThemes(this))if(theme.equals(info.activityInfo.packageName))valid=true;
         if(!valid){finish();return;}
-        setContentView(R.layout.information_activity);
-        Toolbar toolbar=findViewById(R.id.toolbar);toolbar.setTitle(name);setSupportActionBar(toolbar);
+        themeName=name!=null&&!name.trim().isEmpty()?name:Packages.getPackageName(this,theme);
+        palette=new Palette(this);
+        setContentView(R.layout.foundry_theme_detail);
+        View root=findViewById(R.id.coordinator_layout);
+        root.setBackgroundColor(palette.surface);
+        // Android 15/16 edge-to-edge: neither the top title nor bottom FAB may
+        // sit underneath status, navigation or display cutout insets.
+        getWindow().setDecorFitsSystemWindows(false);
+        getWindow().setStatusBarColor(Color.TRANSPARENT);
+        getWindow().setNavigationBarColor(Color.TRANSPARENT);
+        WindowInsetsController controller=getWindow().getInsetsController();
+        if(controller!=null){
+            int mask=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            controller.setSystemBarsAppearance(palette.dark?0:mask,mask);
+        }
+        root.setOnApplyWindowInsetsListener((v,insets)->{
+            Insets safe=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+            v.setPadding(safe.left,safe.top,safe.right,safe.bottom);
+            return WindowInsets.CONSUMED;
+        });
+        root.requestApplyInsets();
+        Toolbar toolbar=findViewById(R.id.toolbar);setSupportActionBar(toolbar);
         if(getSupportActionBar()!=null)getSupportActionBar().setDisplayHomeAsUpEnabled(true);
         toolbar.setNavigationOnClickListener(v->onBackPressed());
-        if(getSupportActionBar()!=null)getSupportActionBar().setTitle(name);
-        ((com.google.android.material.appbar.CollapsingToolbarLayout)findViewById(R.id.collapsing_toolbar_tabbed_layout)).setTitle(name);
-        ((ImageView)findViewById(R.id.heroImage)).setImageDrawable(Packages.getPackageHeroImage(this,theme,false));
+        if(toolbar.getNavigationIcon()!=null)toolbar.getNavigationIcon().mutate().setTint(Color.WHITE);
+        toolbar.setTitleTextColor(Color.WHITE);
+        collapsing=findViewById(R.id.collapsing_toolbar_tabbed_layout);
+        collapsing.setExpandedTitleColor(Color.WHITE);
+        collapsing.setCollapsedTitleTextColor(Color.WHITE);
+        collapsing.setContentScrimColor(0xff201b35);
+        heroImage=findViewById(R.id.heroImage);heroPreview=findViewById(R.id.foundry_hero_preview);heroKicker=findViewById(R.id.foundry_hero_kicker);
+        heroImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
         com.gordonwong.materialsheetfab.DimOverlayFrameLayout dim=findViewById(R.id.overlay);androidx.cardview.widget.CardView sheet=findViewById(R.id.fab_sheet);
+        sheet.setCardBackgroundColor(palette.card);
+        ((TextView)findViewById(R.id.foundry_sheet_title)).setTextColor(palette.foreground);
         fab=findViewById(R.id.apply_fab);
+        fab.setBackgroundTintList(ColorStateList.valueOf(palette.accent));
+        fab.setImageTintList(ColorStateList.valueOf(contrastOn(palette.accent)));
         ViewPager pager=findViewById(R.id.viewpager);TabLayout tabs=findViewById(R.id.tabs);
+        tabs.setBackgroundColor(palette.surface);
+        tabs.setTabTextColors(palette.secondary,palette.accent);
+        tabs.setSelectedTabIndicatorColor(palette.accent);
         try{android.content.res.AssetManager assets=getPackageManager().getResourcesForApplication(theme).getAssets();
             String[] found=assets.list("overlays");
             if(found!=null)for(String x:found)if(x.matches("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+"))targets.add(x);
@@ -50,8 +98,12 @@ public final class ModernThemeActivity extends AppCompatActivity {
         if(!targets.isEmpty()){
             selected=state==null?targets.get(0):state.getString("foundry_target",targets.get(0));
             if(!targets.contains(selected))selected=targets.get(0);
+            if(ThemeCompilerActions.isFixture(theme,selected)){
+                int preset=state==null?getIntent().getIntExtra("fixture_color_index",0):state.getInt("foundry_color",0);
+                choices.put(selected,clampChoice(preset));
+            }
             fab.show();
-            actionSheet=new MaterialSheetFab<>(fab,sheet,dim,getColor(R.color.fab_menu_background_card),getColor(R.color.fab_background_color));
+            actionSheet=new MaterialSheetFab<>(fab,sheet,dim,palette.card,palette.accent);
             fab.setOnClickListener(v->{if(selected!=null)actionSheet.showSheet();});
             // Reuse original circular menu rows/icons. Legacy swap/exclusive operations
             // are intentionally not exposed: they would change unrelated overlays.
@@ -66,6 +118,7 @@ public final class ModernThemeActivity extends AppCompatActivity {
             fab.hide();dim.setVisibility(View.GONE);
             if(sheet.getParent() instanceof View)((View)sheet.getParent()).setVisibility(View.GONE);
         }
+        updateHero();
         pager.addOnPageChangeListener(new ViewPager.SimpleOnPageChangeListener(){
             @Override public void onPageSelected(int n){if(n==0&&!targets.isEmpty())fab.show();else if(actionSheet!=null){actionSheet.hideSheet();fab.hide();}}
         });
@@ -75,44 +128,23 @@ public final class ModernThemeActivity extends AppCompatActivity {
             public boolean isViewFromObject(View v,Object obj){return v==obj;}
             @Override public Object instantiateItem(ViewGroup group,int pos){
                 if(pos!=0||targets.isEmpty()){
-                    ListView list=new ListView(ModernThemeActivity.this);List<String> rows=pos==0?targets:extras;
-                    if(rows.isEmpty())rows=Collections.singletonList(pos==0?"No overlay assets found":"No extra assets found");
-                    list.setAdapter(new ArrayAdapter<>(ModernThemeActivity.this,android.R.layout.simple_list_item_1,rows));
-                    group.addView(list);return list;
+                    View info=infoPage(pos==0);
+                    group.addView(info);return info;
                 }
-                View page=getLayoutInflater().inflate(R.layout.tab_overlays,group,false);
-                page.findViewById(R.id.header_loading_bar).setVisibility(View.GONE);
-                page.findViewById(R.id.type3_spinner).setVisibility(View.GONE);
-                page.findViewById(R.id.toggle_all_overlays).setVisibility(View.GONE);
-                selectionText=page.findViewById(R.id.toggle_all_overlays_text);updateSelectionText();
+                View page=getLayoutInflater().inflate(R.layout.foundry_target_page,group,false);
+                page.setBackgroundColor(palette.surface);
+                selectionText=page.findViewById(R.id.toggle_all_overlays_text);
+                selectionText.setTextColor(palette.secondary);updateSelectionText();
                 recycler=page.findViewById(R.id.overlayRecyclerView);
                 recycler.setLayoutManager(new LinearLayoutManager(ModernThemeActivity.this));
                 androidx.swiperefreshlayout.widget.SwipeRefreshLayout refresh=page.findViewById(R.id.swipeRefreshLayout);
                 recycler.setAdapter(new RecyclerView.Adapter<TargetRow>(){
                     @androidx.annotation.NonNull @Override public TargetRow onCreateViewHolder(@androidx.annotation.NonNull ViewGroup parent,int type){
-                        return new TargetRow(getLayoutInflater().inflate(R.layout.tab_overlays_item,parent,false));
+                        return new TargetRow(getLayoutInflater().inflate(R.layout.foundry_target_card,parent,false));
                     }
                     @Override public int getItemCount(){return targets.size();}
                     @Override public void onBindViewHolder(@androidx.annotation.NonNull TargetRow row,int index){
-                        String target=targets.get(index);row.name.setText(target);row.desc.setText(target);
-                        try{android.content.pm.ApplicationInfo info=getPackageManager().getApplicationInfo(target,0);
-                            row.name.setText(getPackageManager().getApplicationLabel(info));row.icon.setImageDrawable(getPackageManager().getApplicationIcon(info));}
-                        catch(Exception e){row.desc.setText("Target unavailable: "+target);}
-                        row.state.setText(status.getOrDefault(target,"Checking native overlay state…"));
-                        row.checkbox.setOnCheckedChangeListener(null);row.checkbox.setChecked(target.equals(selected));
-                        row.checkbox.setOnCheckedChangeListener((button,isChecked)->{if(isChecked)select(target);else if(target.equals(selected)){row.checkbox.setChecked(true);}});
-                        row.itemView.setOnClickListener(v->select(target));
-                        if(ThemeCompilerActions.isFixture(theme,target)){
-                            row.color.setVisibility(View.VISIBLE);
-                            ArrayAdapter<String> adapter=new ArrayAdapter<>(ModernThemeActivity.this,android.R.layout.simple_spinner_item,ThemeCompilerActions.COLOR_NAMES);
-                            adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-                            row.color.setOnItemSelectedListener(null);row.color.setAdapter(adapter);
-                            row.color.setSelection(choices.getOrDefault(target,0),false);
-                            row.color.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
-                                @Override public void onItemSelected(android.widget.AdapterView<?> view,View v,int pos,long id){choices.put(target,pos);}
-                                @Override public void onNothingSelected(android.widget.AdapterView<?> view){}
-                            });
-                        }else row.color.setVisibility(View.GONE);
+                        bindTarget(row,targets.get(index));
                     }
                 });
                 refresh.setOnRefreshListener(()->{refreshStatus();refresh.setRefreshing(false);});
@@ -123,7 +155,9 @@ public final class ModernThemeActivity extends AppCompatActivity {
         refreshStatus();
     }
     private void bindAction(int id,String title,Runnable action){
-        TextView row=findViewById(id);row.setText(title);row.setOnClickListener(v->{
+        TextView row=findViewById(id);row.setText(title);row.setTextColor(palette.foreground);
+        row.setCompoundDrawableTintList(ColorStateList.valueOf(palette.accent));
+        row.setOnClickListener(v->{
             if(actionSheet==null||selected==null)return;
             actionSheet.setEventListener(new MaterialSheetFabEventListener(){
                 @Override public void onSheetHidden(){super.onSheetHidden();actionSheet.setEventListener(null);action.run();}
@@ -135,14 +169,22 @@ public final class ModernThemeActivity extends AppCompatActivity {
         String color=ThemeCompilerActions.isFixture(theme,selected)?ThemeCompilerActions.COLOR_VALUES[choices.getOrDefault(selected,0)]:null;
         ThemeCompilerActions.compile(this,theme,selected,color,apply,this::refreshStatus);
     }
-    private void select(String target){if(!target.equals(selected)){selected=target;updateSelectionText();if(recycler!=null)recycler.getAdapter().notifyDataSetChanged();}}
-    private void updateSelectionText(){if(selectionText!=null)selectionText.setText(selected==null?"Select an overlay target":"One target selected • tap circle for actions");}
+    private void select(String target){
+        if(!target.equals(selected)){
+            selected=target;updateSelectionText();updateHero();
+            if(recycler!=null)recycler.getAdapter().notifyDataSetChanged();
+        }
+    }
+    private void updateSelectionText(){
+        if(selectionText!=null)selectionText.setText(selected==null?"Select an overlay target":"1 of "+targets.size()+" targets selected  •  Tap the action circle");
+    }
     /** Refresh actual selected-target state after each apply or return, from native OMS. */
     private void refreshStatus(){
         if(targets.isEmpty()||isFinishing()||isDestroyed())return;
         if(loading){refreshAgain=true;return;}loading=true;
         new Thread(()->{
-            Map<String,String> actual=new HashMap<>();int user=android.os.Process.myUid()/100000;
+            Map<String,String> actual=new HashMap<>();
+            Map<String,projekt.substratum.modernoms.OmsInventory.Entry> recognized=new HashMap<>();int user=android.os.Process.myUid()/100000;
             OmsReadOnlyProbe.Snapshot scan=OmsReadOnlyProbe.scan(android.os.Build.VERSION.SDK_INT,user,true);
             for(String target:targets){
                 if(!scan.caps.rootGranted||!scan.listSucceeded){actual.put(target,"Native inventory unavailable");continue;}
@@ -151,28 +193,208 @@ public final class ModernThemeActivity extends AppCompatActivity {
                     for(projekt.substratum.modernoms.OmsInventory.Entry row:scan.inventory){
                         if(!row.target.equals(target))continue;
                         if(row.packageName.equals(id)&&row.fabricatedName==null)mine=row;
-                        if(row.state==projekt.substratum.modernoms.OmsInventory.State.ENABLED&&(row.packageName.startsWith("org.cronch.generated.o")||row.packageName.equals(FixtureActions.OVERLAY)))older=true;
+                        if(row.state==projekt.substratum.modernoms.OmsInventory.State.ENABLED&&(row.packageName.startsWith("org.cronch.generated.o")||row.packageName.startsWith("org.cronch.foundry.o")||row.packageName.equals(FixtureActions.OVERLAY)))older=true;
+                        if(row.state==projekt.substratum.modernoms.OmsInventory.State.ENABLED&&(LegacyFixtureMigration.isKnownPrior(row)||LegacyFixtureMigration.canDisablePinnedFixture(this,row)))recognized.put(target,row);
                     }
-                    if(older)actual.put(target,"Older test overlay enabled • disable before applying");
+                    if(older)actual.put(target,recognized.containsKey(target)?"Older test overlay enabled • tap for safe migration":"Older test overlay enabled • disable in its original app");
                     else if(mine==null)actual.put(target,"Not installed • compile & apply");
                     else if(!DeviceThemeCompiler.verifiedInstalled(this,id,target))actual.put(target,"Installed but ownership not verified");
                     else actual.put(target,"Foundry overlay "+mine.state);
                 }catch(Exception e){actual.put(target,"Native status unavailable: "+e.getMessage());}
             }
-            runOnUiThread(()->{loading=false;if(isFinishing()||isDestroyed())return;status.clear();status.putAll(actual);if(recycler!=null)recycler.getAdapter().notifyDataSetChanged();if(refreshAgain){refreshAgain=false;refreshStatus();}});
+            runOnUiThread(()->{loading=false;if(isFinishing()||isDestroyed())return;status.clear();status.putAll(actual);knownConflicts.clear();knownConflicts.putAll(recognized);if(recycler!=null)recycler.getAdapter().notifyDataSetChanged();if(refreshAgain){refreshAgain=false;refreshStatus();}});
         },"Foundry theme native status").start();
     }
     @Override protected void onResume(){super.onResume();if(theme!=null)refreshStatus();}
-    @Override protected void onSaveInstanceState(Bundle state){state.putString("foundry_target",selected);super.onSaveInstanceState(state);}
+    @Override protected void onSaveInstanceState(Bundle state){
+        state.putString("foundry_target",selected);
+        if(selected!=null)state.putInt("foundry_color",choices.getOrDefault(selected,0));
+        super.onSaveInstanceState(state);
+    }
     @Override public void onBackPressed(){if(actionSheet!=null&&actionSheet.isSheetVisible()){actionSheet.hideSheet();return;}super.onBackPressed();}
+    private static int clampChoice(int n){return Math.max(0,Math.min(SWATCHES.length-1,n));}
+    private int px(float dp){return Math.round(dp*getResources().getDisplayMetrics().density);}
+    private static int contrastOn(int bg){
+        return ColorUtils.calculateContrast(Color.BLACK,bg)>=ColorUtils.calculateContrast(Color.WHITE,bg)?Color.BLACK:Color.WHITE;
+    }
+    private void updateHero(){
+        if(heroImage==null||collapsing==null)return;
+        boolean fixture=selected!=null&&ThemeCompilerActions.isFixture(theme,selected);
+        int n=clampChoice(choices.getOrDefault(selected,0));
+        int accent=fixture?SWATCHES[n]:palette.accent;
+        String display=fixture?PRESETS[n]:themeName;
+        collapsing.setTitle(display);
+        if(getSupportActionBar()!=null)getSupportActionBar().setTitle(display);
+        heroKicker.setText(fixture?"CRONCH LABS • PREVIEW THEME":"THEME • OVERLAY FOUNDRY");
+        HeroArtwork art=new HeroArtwork(accent);
+        heroPreview.setVisibility(fixture?View.VISIBLE:View.GONE);
+        if(fixture)heroPreview.setImageResource(PRESET_ART[n]);
+        Drawable packaged=fixture?null:Packages.getPackageHeroImage(this,theme,false);
+        if(packaged!=null&&!(packaged instanceof ColorDrawable&&((ColorDrawable)packaged).getColor()==Color.TRANSPARENT)){
+            GradientDrawable shade=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0x80201930,0xc8201930});
+            heroImage.setImageDrawable(new LayerDrawable(new Drawable[]{art,packaged,shade}));
+        }else heroImage.setImageDrawable(art);
+    }
+    private GradientDrawable rounded(int color,int stroke,int widthDp,int radiusDp){
+        GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(px(radiusDp));
+        if(widthDp>0)d.setStroke(px(widthDp),stroke);return d;
+    }
+    private View infoPage(boolean noTargets){
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(palette.surface);
+        LinearLayout col=new LinearLayout(this);col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(px(16),px(16),px(16),px(28));
+        scroll.addView(col,new ScrollView.LayoutParams(-1,-2));
+        LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(px(18),px(18),px(18),px(18));card.setBackground(rounded(palette.card,palette.outline,1,22));
+        col.addView(card,new LinearLayout.LayoutParams(-1,-2));
+        TextView heading=new TextView(this);heading.setTextSize(19);heading.setTypeface(null,Typeface.BOLD);heading.setTextColor(palette.foreground);
+        heading.setText(noTargets?"No overlay targets found":themeName);card.addView(heading);
+        TextView body=new TextView(this);body.setTextColor(palette.secondary);body.setTextSize(14);
+        StringBuilder text=new StringBuilder(noTargets?"This installed theme contains no detected overlay assets.":("Installed theme: "+theme+"\n\n"+targets.size()+" target(s) found. Compatibility depends on the target resources and Android's native policy."));
+        if(!noTargets){
+            if(FixtureActions.THEME.equals(theme))text.append("\n\nCRONCH Labs controlled preview theme. Choose a color and compile it for the Color Preview app only.");
+            if(extras.isEmpty())text.append("\n\nNo extra theme assets found.");
+            else for(String entry:extras)text.append("\n\n").append(entry).append(" • assets detected");
+        }
+        body.setText(text);body.setPadding(0,px(10),0,0);card.addView(body);return scroll;
+    }
+    private void bindTarget(TargetRow row,String target){
+        row.boundTarget=target;
+        boolean fixture=ThemeCompilerActions.isFixture(theme,target);
+        boolean active=target.equals(selected);
+        row.name.setText(fixture?"CRONCH Color Preview":target);row.desc.setText(target);
+        if(!fixture)try{
+            android.content.pm.ApplicationInfo info=getPackageManager().getApplicationInfo(target,0);
+            row.name.setText(getPackageManager().getApplicationLabel(info));row.icon.setImageDrawable(getPackageManager().getApplicationIcon(info));
+        }catch(Exception e){row.desc.setText("Target unavailable: "+target);row.icon.setImageResource(R.drawable.default_overlay_icon);}
+        else row.icon.setImageResource(R.mipmap.foundry_launcher);
+        row.name.setTextColor(palette.foreground);row.desc.setTextColor(palette.secondary);
+        row.card.setCardBackgroundColor(palette.card);
+        row.card.setStrokeColor(active?palette.accent:palette.outline);row.card.setStrokeWidth(px(active?2:1));
+        row.card.setRippleColor(ColorStateList.valueOf(ColorUtils.setAlphaComponent(palette.accent,26)));
+        String value=status.getOrDefault(target,"Checking native overlay state…");
+        row.state.setText(value);
+        projekt.substratum.modernoms.OmsInventory.Entry previous=knownConflicts.get(target);
+        row.state.setOnClickListener(previous==null?null:v->{
+            if(LegacyFixtureMigration.isKnownPrior(previous))LegacyFixtureMigration.showPriorHelp(this,previous);
+            else if(LegacyFixtureMigration.canDisablePinnedFixture(this,previous))LegacyFixtureMigration.disablePinnedFixture(this,previous,this::refreshStatus);
+        });
+        row.state.setClickable(previous!=null);row.state.setFocusable(previous!=null);
+        boolean warning=value.contains("Older test")||value.contains("not verified")||value.contains("unavailable");
+        boolean enabled=value.equals("Foundry overlay ENABLED");
+        int badgeBg=warning?(palette.dark?0xff4a3218:0xfffce6c4):enabled?(palette.dark?0xff244a32:0xffd7f3df):palette.badge;
+        int badgeFg=warning?(palette.dark?0xffffe1ad:0xff674000):enabled?(palette.dark?0xffbbf6cc:0xff155631):palette.foreground;
+        row.state.setTextColor(badgeFg);row.state.setBackground(rounded(badgeBg,0,0,18));
+        row.checkbox.setOnCheckedChangeListener(null);row.checkbox.setChecked(active);
+        CompoundButtonCompat.setButtonTintList(row.checkbox,ColorStateList.valueOf(active?palette.accent:palette.secondary));
+        row.checkbox.setContentDescription("Select "+row.name.getText());
+        row.checkbox.setOnCheckedChangeListener((button,isChecked)->{
+            if(isChecked)select(target);else if(target.equals(selected)){row.checkbox.setChecked(true);}
+        });
+        row.itemView.setOnClickListener(v->select(target));
+        row.variantControls.setVisibility(fixture?View.VISIBLE:View.GONE);
+        if(!fixture){row.color.setOnItemSelectedListener(null);return;}
+        row.variantTitle.setTextColor(palette.foreground);
+        ArrayAdapter<String> adapter=new ArrayAdapter<String>(this,android.R.layout.simple_spinner_item,ThemeCompilerActions.COLOR_NAMES){
+            @androidx.annotation.NonNull @Override public View getView(int pos,View old,@androidx.annotation.NonNull ViewGroup parent){
+                View v=super.getView(pos,old,parent);if(v instanceof TextView){((TextView)v).setTextColor(palette.foreground);v.setPadding(px(12),0,px(12),0);}
+                return v;
+            }
+            @Override public View getDropDownView(int pos,View old,ViewGroup parent){
+                View v=super.getDropDownView(pos,old,parent);if(v instanceof TextView)((TextView)v).setTextColor(palette.foreground);
+                v.setBackgroundColor(palette.card);return v;
+            }
+        };
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        row.color.setOnItemSelectedListener(null);row.color.setAdapter(adapter);
+        row.color.setBackgroundTintList(ColorStateList.valueOf(palette.secondary));
+        row.color.setPopupBackgroundDrawable(rounded(palette.card,palette.outline,1,14));
+        int color=clampChoice(choices.getOrDefault(target,0));
+        row.color.setSelection(color,false);renderSwatches(row,target,color);
+        row.color.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+            @Override public void onItemSelected(AdapterView<?> parent,View v,int pos,long id){
+                if(!target.equals(row.boundTarget))return;
+                choices.put(target,clampChoice(pos));renderSwatches(row,target,pos);
+                if(target.equals(selected))updateHero();
+            }
+            @Override public void onNothingSelected(AdapterView<?> parent){}
+        });
+    }
+    private void renderSwatches(TargetRow row,String target,int active){
+        row.swatches.removeAllViews();
+        String[] labels={"P","B","R","G","A"};
+        for(int i=0;i<SWATCHES.length;i++){
+            int selection=i;
+            TextView button=new TextView(this);button.setGravity(Gravity.CENTER);button.setText(labels[i]);
+            button.setTextColor(contrastOn(SWATCHES[i]));button.setTextSize(16);button.setTypeface(null,Typeface.BOLD);
+            button.setContentDescription(ThemeCompilerActions.COLOR_NAMES[i]+(i==active?", selected":""));
+            button.setSelected(i==active);button.setFocusable(true);button.setClickable(true);
+            button.setBackground(rounded(SWATCHES[i],i==active?palette.foreground:palette.outline,i==active?3:1,16));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(px(48),px(48));lp.setMarginEnd(px(7));row.swatches.addView(button,lp);
+            button.setOnClickListener(v->{
+                if(!target.equals(row.boundTarget))return;
+                select(target);choices.put(target,selection);
+                row.color.setSelection(selection);
+                renderSwatches(row,target,selection);updateHero();
+            });
+        }
+    }
+    /** Platform-owned Material You colors are read only; no global palette state is changed. */
+    private static final class Palette{
+        final boolean dark;final int surface,card,foreground,secondary,accent,outline,badge;
+        Palette(android.content.Context c){
+            dark=(c.getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
+            surface=dynamic(c,dark?android.R.color.system_neutral1_900:android.R.color.system_neutral1_10,dark?0xff1b1920:0xfffaf7fd);
+            card=dynamic(c,dark?android.R.color.system_neutral1_800:android.R.color.system_neutral2_100,dark?0xff2a2831:0xfff2ebf9);
+            foreground=dynamic(c,dark?android.R.color.system_neutral1_50:android.R.color.system_neutral1_900,dark?0xfff5eefb:0xff211c28);
+            secondary=dynamic(c,dark?android.R.color.system_neutral2_200:android.R.color.system_neutral2_700,dark?0xffd4cddc:0xff51485d);
+            accent=dynamic(c,dark?android.R.color.system_accent1_200:android.R.color.system_accent1_700,dark?0xffc59bff:0xff67469d);
+            outline=dynamic(c,dark?android.R.color.system_neutral2_600:android.R.color.system_neutral2_300,dark?0xff645c70:0xffcec3d8);
+            badge=dynamic(c,dark?android.R.color.system_neutral2_700:android.R.color.system_neutral2_200,dark?0xff413a4a:0xffe7dff0);
+        }
+        private static int dynamic(android.content.Context c,int id,int fallback){try{return c.getColor(id);}catch(Exception ignored){return fallback;}}
+    }
+    /** Original artwork: layered colorful plates in a compact, always dark hero for readable titles. */
+    private static final class HeroArtwork extends Drawable{
+        private final int color;private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        HeroArtwork(int color){this.color=color;}
+        @Override public int getIntrinsicWidth(){return 1000;}
+        @Override public int getIntrinsicHeight(){return 430;}
+        @Override public void draw(@androidx.annotation.NonNull Canvas canvas){
+            Rect b=getBounds();if(b.width()<=0||b.height()<=0)return;
+            float l=b.left,t=b.top,w=b.width(),h=b.height();
+            int dark=0xff20192e,blend=ColorUtils.blendARGB(dark,color,.32f);
+            paint.setShader(new LinearGradient(l,t,l+w,t+h,new int[]{dark,blend,0xff28213b},null,Shader.TileMode.CLAMP));
+            canvas.drawRect(b,paint);paint.setShader(null);
+            float cx=l+w*.83f,cy=t+h*.51f;
+            canvas.save();canvas.rotate(-22,cx,cy);
+            float sw=Math.min(w*.28f,h*.86f),sh=h*.34f,rad=h*.055f;
+            for(int i=2;i>=0;i--){
+                float off=i*h*.13f;
+                paint.setColor(ColorUtils.blendARGB(color,dark,.15f+i*.18f));
+                RectF plate=new RectF(cx-sw/2+off,cy-sh/2+off,cx+sw/2+off,cy+sh/2+off);
+                canvas.drawRoundRect(plate,rad,rad,paint);
+                paint.setColor(ColorUtils.setAlphaComponent(Color.WHITE,85));paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(Math.max(1,h*.008f));
+                canvas.drawRoundRect(plate,rad,rad,paint);paint.setStyle(Paint.Style.FILL);
+            }
+            canvas.restore();
+            paint.setColor(ColorUtils.setAlphaComponent(color,180));canvas.drawCircle(l+w*.66f,t+h*.2f,h*.024f,paint);
+            paint.setColor(ColorUtils.setAlphaComponent(Color.WHITE,75));canvas.drawCircle(l+w*.93f,t+h*.17f,h*.016f,paint);
+        }
+        @Override public void setAlpha(int alpha){paint.setAlpha(alpha);}
+        @Override public void setColorFilter(ColorFilter filter){paint.setColorFilter(filter);}
+        @Override public int getOpacity(){return PixelFormat.OPAQUE;}
+    }
     private static final class TargetRow extends RecyclerView.ViewHolder{
-        final TextView name,desc,state;final ImageView icon;final CheckBox checkbox;final Spinner color;
-        TargetRow(View v){super(v);androidx.databinding.ViewDataBinding binding=androidx.databinding.DataBindingUtil.bind(v);
-            if(binding!=null){binding.executePendingBindings();binding.unbind();}
+        final MaterialCardView card;
+        final TextView name,desc,state,variantTitle;final ImageView icon;final CheckBox checkbox;final Spinner color;
+        final View variantControls;final LinearLayout swatches;String boundTarget;
+        TargetRow(View v){super(v);
+            card=(MaterialCardView)v;
             name=v.findViewById(R.id.overlayTargetPackageName);desc=v.findViewById(R.id.overlayTargetPackage);state=v.findViewById(R.id.overlay_state);icon=v.findViewById(R.id.app_icon);
             checkbox=v.findViewById(R.id.checkBox);color=v.findViewById(R.id.optionsSpinner);
-            checkbox.setVisibility(View.VISIBLE);state.setVisibility(View.VISIBLE);
-            for(int id:new int[]{R.id.attention_icon,R.id.optionsSpinner2,R.id.optionsSpinner3,R.id.optionsSpinner4,R.id.optionsSpinner5}){View child=v.findViewById(id);if(child!=null)child.setVisibility(View.GONE);}
+            variantControls=v.findViewById(R.id.foundry_variant_controls);variantTitle=v.findViewById(R.id.foundry_variant_title);
+            swatches=v.findViewById(R.id.foundry_swatch_row);
         }
     }
 }

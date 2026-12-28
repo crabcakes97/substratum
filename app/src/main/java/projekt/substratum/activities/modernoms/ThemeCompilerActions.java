@@ -34,7 +34,7 @@ public final class ThemeCompilerActions {
         if(launch==null)message(host,"Preview unavailable","Install the original signed test fixture first.",null);else host.startActivity(launch);
     }
     public static void compile(Activity host,String theme,String target,String color,boolean apply,Runnable done){
-        if(color!=null&&(!isFixture(theme,target)||!FixtureActions.ready(host))){message(host,"Install the preview","Install the exact original signed CRONCH fixture first.",done);return;}
+        if(color!=null&&(!isFixture(theme,target)||!FixtureActions.previewReady(host))){message(host,"Install the preview","Install the exact original signed CRONCH fixture first.",done);return;}
         String label=apply?"Compile & apply":"Compile & install";
         new AlertDialog.Builder(host).setTitle(label+"?")
             .setMessage("Overlay Foundry will compile "+(color==null?"the selected theme's eligible public resources":color)+" for "+target+

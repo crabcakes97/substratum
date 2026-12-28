@@ -16,7 +16,7 @@ import projekt.substratum.modernoms.PublicScalarCompiler;
 /** Real device-side AAPT2 for literal public resource-map overlays; no root or package-manager writes during compilation. */
 public final class DeviceThemeCompiler {
     private DeviceThemeCompiler(){}
-    private static final String PREFIX="org.cronch.foundry.o";
+    private static final String PREFIX="org.cronch.foundry1028.o";
     private static final String KEY_ALIAS="foundry_public_overlays_v1";
     public static final String CAT="org.cronch.generated.public_resources";
     private static void require(boolean v,String why){if(!v)throw new IllegalArgumentException(why);}

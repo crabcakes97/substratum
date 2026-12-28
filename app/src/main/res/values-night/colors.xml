@@ -6,20 +6,20 @@
   -->
 
 <resources>
-    <color name="colorPrimary">#212121</color>
-    <color name="colorPrimaryDark">@color/colorPrimary</color>
-    <color name="colorAccent">#C59BFF</color>
+    <color name="colorPrimary">@color/foundry_surface</color>
+    <color name="colorPrimaryDark">@color/foundry_surface</color>
+    <color name="colorAccent">@color/foundry_primary</color>
     <color name="colorRipple">#73ffffff</color>
-    <color name="navigationBarColor">@color/colorPrimaryDark</color>
+    <color name="navigationBarColor">@color/foundry_surface</color>
     <color name="navigation_bar_divider">@android:color/transparent</color>
-    <color name="statusBarColor">@color/colorPrimaryDark</color>
+    <color name="statusBarColor">@color/foundry_surface</color>
 
     <color name="lunchbar_background">@color/colorPrimary</color>
     <color name="lunchbar_text">@android:color/white</color>
 
-    <color name="bottombar_icon_inactive_tint">#64ffffff</color>
+    <color name="bottombar_icon_inactive_tint">@color/foundry_on_variant</color>
 
-    <color name="floatui_dialog_background">#000000</color>
+    <color name="floatui_dialog_background">@color/foundry_surface_container</color>
 
     <color name="tab_defaults_icon_tint">@android:color/black</color>
 
@@ -29,22 +29,22 @@
     <color name="splashscreen_background">#ff000000</color>
     <color name="dialog_text_color">#ffffffff</color>
 
-    <color name="main_screen_card_background">#212021</color>
-    <color name="main_screen_card_theme_title">#ffffffff</color>
+    <color name="main_screen_card_background">@color/foundry_surface_container</color>
+    <color name="main_screen_card_theme_title">@color/foundry_on_surface</color>
 
-    <color name="theme_information_background">#0e0e0e</color>
-    <color name="theme_information_card_subtext">@android:color/white</color>
+    <color name="theme_information_background">@color/foundry_surface</color>
+    <color name="theme_information_card_subtext">@color/foundry_on_variant</color>
 
-    <color name="overlay_not_installed_list_entry">#81ffffff</color>
+    <color name="overlay_not_installed_list_entry">@color/foundry_on_surface</color>
 
-    <color name="window_bg">@android:color/background_dark</color>
+    <color name="window_bg">@color/foundry_surface</color>
 
-    <color name="material_drawer_icon_color">#ffffffff</color>
+    <color name="material_drawer_icon_color">@color/foundry_on_surface</color>
 
-    <color name="fab_menu_background_card">@color/colorPrimary</color>
-    <color name="fab_menu_icon_color">#ffffffff</color>
-    <color name="fab_menu_text_color">#deffffff</color>
+    <color name="fab_menu_background_card">@color/foundry_surface_container</color>
+    <color name="fab_menu_icon_color">@color/foundry_on_surface</color>
+    <color name="fab_menu_text_color">@color/foundry_on_surface</color>
     <color name="fab_menu_divider">#4affffff</color>
-    <color name="fab_background_color">#363636</color>
+    <color name="fab_background_color">@color/foundry_primary_container</color>
 
 </resources>

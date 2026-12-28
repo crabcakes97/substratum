@@ -100,6 +100,8 @@ public final class ModernOmsFragment extends Fragment {
             root.findViewById(R.id.select_all).setVisibility(View.GONE);
             managerFab=root.findViewById(R.id.apply_fab);
             androidx.cardview.widget.CardView sheet=root.findViewById(R.id.fab_sheet);
+            sheet.setRadius(24*getResources().getDisplayMetrics().density);
+            managerFab.setImageTintList(android.content.res.ColorStateList.valueOf(requireContext().getColor(R.color.foundry_on_container)));
             com.gordonwong.materialsheetfab.DimOverlayFrameLayout dim=root.findViewById(R.id.overlay);
             managerSheet=new com.gordonwong.materialsheetfab.MaterialSheetFab<>(managerFab,sheet,dim,
                 requireContext().getColor(R.color.fab_menu_background_card),requireContext().getColor(R.color.fab_background_color));
@@ -155,7 +157,8 @@ public final class ModernOmsFragment extends Fragment {
         if(e.protectedTarget())return "Platform / Material You target • inspection only";
         if(FixtureActions.OVERLAY.equals(e.packageName)&&FixtureActions.TARGET.equals(e.target)&&FixtureActions.ready(context))return "Original signed test fixture";
         if(DeviceThemeCompiler.verifiedInstalled(context,e.packageName,e.target))return "Foundry verified";
-        if(e.packageName.startsWith("org.cronch.generated.o"))return "Earlier QA app-owned • inspection only";
+        if(LegacyFixtureMigration.isKnownPrior(e))return "Tap to open original verified 1026 Manager";
+        if(e.packageName.startsWith("org.cronch.generated.o")||e.packageName.startsWith("org.cronch.foundry.o"))return "Earlier QA overlay • inspection only";
         try{
             ApplicationInfo a=context.getPackageManager().getApplicationInfo(e.packageName,0);
             if((a.flags&(ApplicationInfo.FLAG_SYSTEM|ApplicationInfo.FLAG_UPDATED_SYSTEM_APP))!=0)return "System / OEM • inspection only";
@@ -165,6 +168,7 @@ public final class ModernOmsFragment extends Fragment {
     private boolean installedThemeOverlay(OmsInventory.Entry e){
         // Filter based on actual theme metadata, never package-name heuristics alone.
         if(e.fabricatedName!=null)return false;
+        if(LegacyFixtureMigration.isKnownPrior(e))return true;
         if(FixtureActions.OVERLAY.equals(e.packageName)&&FixtureActions.TARGET.equals(e.target)&&FixtureActions.ready(requireContext()))return true;
         if(DeviceThemeCompiler.verifiedInstalled(requireContext(),e.packageName,e.target))return true;
         try{ApplicationInfo info=requireContext().getPackageManager().getApplicationInfo(e.packageName,PackageManager.GET_META_DATA);
@@ -208,14 +212,27 @@ public final class ModernOmsFragment extends Fragment {
             @NonNull @Override public Row onCreateViewHolder(@NonNull ViewGroup vg,int t){return new Row(LayoutInflater.from(vg.getContext()).inflate(R.layout.manager_item,vg,false));}
             @Override public int getItemCount(){return rows.size();}
             @Override public void onBindViewHolder(@NonNull Row holder,int n){
-                OmsInventory.Entry e=rows.get(n);holder.name.setText(e.identifier());
+                OmsInventory.Entry e=rows.get(n);
+                String title=e.identifier(),targetLabel=e.target;
+                try{
+                    ApplicationInfo info=requireContext().getPackageManager().getApplicationInfo(e.target,0);
+                    targetLabel=requireContext().getPackageManager().getApplicationLabel(info).toString();
+                    holder.icon.setImageDrawable(requireContext().getPackageManager().getApplicationIcon(info));
+                }catch(Exception ignored){holder.icon.setImageResource(R.drawable.default_overlay_icon);}
+                if(FixtureActions.OVERLAY.equals(e.packageName)&&FixtureActions.TARGET.equals(e.target))title="CRONCH Purple • original fixture";
+                else if(FixtureActions.TARGET.equals(e.target)&&DeviceThemeCompiler.verifiedInstalled(requireContext(),e.packageName,e.target)){
+                    try{DeviceThemeCompiler.InstalledRecord rec=DeviceThemeCompiler.installedRecord(requireContext(),e.packageName);
+                        String hex=rec==null?null:rec.values.get("color/preview_accent");title="CRONCH Color Preview"+(hex==null?"":" • "+hex);}catch(Exception ignored){}
+                }else if(FixtureActions.TARGET.equals(e.target)&&(e.packageName.startsWith("org.cronch.generated.o")||e.packageName.startsWith("org.cronch.foundry.o")))title="Earlier CRONCH preview overlay";
+                holder.name.setText(title);
                 boolean can=manager&&actionable(e);
-                holder.desc.setText(e.target+" • "+e.state+" • "+inspectionLabel(requireContext(),e));
+                holder.desc.setText(targetLabel+" • "+e.state+"\n"+inspectionLabel(requireContext(),e));
                 holder.checkbox.setOnCheckedChangeListener(null);
                 holder.checkbox.setVisibility(can?View.VISIBLE:View.GONE);
                 holder.checkbox.setChecked(can&&selectedOverlay!=null&&e.identifier().equals(selectedOverlay.identifier()));
                 holder.checkbox.setOnCheckedChangeListener((button,checked)->{if(can){if(checked)selectManager(e);else if(selectedOverlay!=null&&e.identifier().equals(selectedOverlay.identifier())){selectedOverlay=null;managerFab.hide();}}});
                 holder.itemView.setOnClickListener(v->{
+                    if(manager&&LegacyFixtureMigration.isKnownPrior(e)){LegacyFixtureMigration.showPriorHelp(requireActivity(),e);return;}
                     if(can){selectManager(e);return;}
                     AlertDialog.Builder d=new AlertDialog.Builder(requireContext()).setTitle(e.identifier())
                         .setMessage("Target: "+e.target+"\nState: "+e.state+"\nAndroid user: "+e.user+"\n"+inspectionLabel(requireContext(),e));
@@ -264,8 +281,9 @@ public final class ModernOmsFragment extends Fragment {
         FixtureActions.changeDialog(requireActivity(),enable,()->{if(isAdded())scan(true);});
     }
     private static final class Row extends RecyclerView.ViewHolder{
-        final TextView name,desc;final CheckBox checkbox;
-        Row(View v){super(v);name=v.findViewById(R.id.tvName);desc=v.findViewById(R.id.desc);checkbox=v.findViewById(R.id.chkSelected);
+        final TextView name,desc;final CheckBox checkbox;final ImageView icon;
+        Row(View v){super(v);name=v.findViewById(R.id.tvName);desc=v.findViewById(R.id.desc);checkbox=v.findViewById(R.id.chkSelected);icon=v.findViewById(R.id.app_icon);
+            View sub=v.findViewById(R.id.app_icon_sub);if(sub!=null)sub.setVisibility(View.GONE);
             for(int id:new int[]{R.id.type1a,R.id.type1b,R.id.type1c,R.id.type2,R.id.type3,R.id.type4}){View item=v.findViewById(id);if(item!=null)item.setVisibility(View.GONE);}
         }
     }
