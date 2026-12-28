@@ -206,6 +206,7 @@ public class MainActivity extends AppCompatActivity implements
      * @param fragment Name of the fragment in projekt.substratum.fragments
      */
     private void switchFragment(String fragment) {
+        if(android.os.Build.VERSION.SDK_INT>=31) { openModernTab(bottomBar.getSelectedItemId()); return; }
         if ((searchView != null) && !searchView.isIconified()) {
             searchView.setIconified(true);
         }
@@ -233,6 +234,7 @@ public class MainActivity extends AppCompatActivity implements
     @Override
     public void onDestroy() {
         super.onDestroy();
+        if(android.os.Build.VERSION.SDK_INT>=31)return;
         try {
             localBroadcastManager.unregisterReceiver(killReceiver);
         } catch (final Exception ignored) {
@@ -259,6 +261,7 @@ public class MainActivity extends AppCompatActivity implements
         context = getApplicationContext();
 
         super.onCreate(savedInstanceState);
+        if (android.os.Build.VERSION.SDK_INT >= 31) { initModern(savedInstanceState); return; }
 
         progressDialog = new Dialog(MainActivity.this, R.style.SubstratumBuilder_ActivityTheme);
         progressDialog.setCancelable(false);
@@ -411,6 +414,67 @@ public class MainActivity extends AppCompatActivity implements
         new RootRequester(this).execute();
     }
 
+    private void initModern(Bundle state) {
+        MainActivityBinding binding=DataBindingUtil.setContentView(this,R.layout.main_activity);
+        actionbarContent=binding.themeCount;actionbarTitle=binding.activityTitle;
+        toolbar=binding.toolbar;bottomBar=binding.bottomBar;
+        setSupportActionBar(toolbar);supportActionBar=getSupportActionBar();
+        prefs.edit().putBoolean("root_access",projekt.substratum.activities.modernoms.ModernOmsFragment.hasVerifiedRoot())
+            .putBoolean("oms_state",projekt.substratum.activities.modernoms.ModernOmsFragment.hasVerifiedOms())
+            .putBoolean("grid_layout",true).apply();
+        bottomBar.setLabelVisibilityMode(LabelVisibilityMode.LABEL_VISIBILITY_LABELED);
+        bottomBar.setSaveEnabled(false);
+        bottomBar.setOnNavigationItemSelectedListener(i->{openModernTab(i.getItemId());return true;});
+        int selected=state==null?R.id.tab_themes:state.getInt(SELECTED_TAB_ITEM,R.id.tab_themes);
+        if(getIntent()!=null&&getIntent().getBooleanExtra("launch_manager_fragment",false))selected=R.id.tab_overlay_manager;
+        bottomBar.setSelectedItemId(selected);
+        if(getSupportFragmentManager().findFragmentById(R.id.main)==null)openModernTab(selected);
+        toolbar.setOnClickListener(v->{Fragment f=getSupportFragmentManager().findFragmentById(R.id.main);
+           if(f instanceof ThemeFragment)((ThemeFragment)f).scrollUp();
+           if(f instanceof SettingsFragment)((SettingsFragment)f).scrollUp();});
+    }
+    private void openModernTab(int tab) {
+        if(searchView!=null){searchView.setIconified(true);searchView=null;}
+        userInput="";
+        String title="Overlay Foundry";
+        Fragment f;
+        if(tab==R.id.tab_themes)f=new ThemeFragment();
+        else if(tab==R.id.tab_settings){f=new SettingsFragment();title="Settings";}
+        else if(tab==R.id.tab_profiles){f=projekt.substratum.activities.modernoms.ModernOmsFragment.create("profiles");title="Profiles";}
+        else if(tab==R.id.tab_priorities){f=projekt.substratum.activities.modernoms.ModernOmsFragment.create("priorities");title="Priorities";}
+        else {f=projekt.substratum.activities.modernoms.ModernOmsFragment.create("manager");title="Overlay Manager";}
+        if(supportActionBar!=null)supportActionBar.setTitle("");
+        actionbarTitle.setVisibility(View.VISIBLE);actionbarTitle.setText(title);
+        actionbarContent.setVisibility(View.GONE);
+        getSupportFragmentManager().beginTransaction().replace(R.id.main,f).commitAllowingStateLoss();
+        supportInvalidateOptionsMenu();
+    }
+    public void openManager(){bottomBar.setSelectedItemId(R.id.tab_overlay_manager);}
+    private static final int MODERN_APK=701;
+    public void chooseApk(){
+        if(!getPackageManager().canRequestPackageInstalls()){
+            new AlertDialog.Builder(this).setTitle("Install themes")
+            .setMessage("Allow Substratum to request package installation in Android settings, then choose a theme APK.")
+            .setPositiveButton("Settings",(d,w)->startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:"+getPackageName())))).setNegativeButton(android.R.string.cancel,null).show();return;
+        }
+        startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/vnd.android.package-archive","application/octet-stream"}),MODERN_APK);
+    }
+    private void handleModernApk(int request,int result,Intent data){
+        if(request!=MODERN_APK||result!=RESULT_OK||data==null||data.getData()==null)return;
+        Uri uri=data.getData();if(!"content".equals(uri.getScheme()))return;
+        try{startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));}
+        catch(Exception e){Toast.makeText(this,"Android could not open the package installer",Toast.LENGTH_LONG).show();}
+    }
+    @Override protected void onResume(){
+        super.onResume();
+        if(android.os.Build.VERSION.SDK_INT>=31)
+            projekt.substratum.activities.modernoms.ModernOmsFragment.ensureRoot(this);
+        if(android.os.Build.VERSION.SDK_INT>=31 && getSupportFragmentManager().findFragmentById(R.id.main) instanceof ThemeFragment)
+            getSupportFragmentManager().findFragmentById(R.id.main).onConfigurationChanged(getResources().getConfiguration());
+    }
     @Override
     protected void onSaveInstanceState(Bundle bundle) {
         bundle.putInt(SELECTED_TAB_ITEM, bottomBar.getSelectedItemId());
@@ -444,6 +508,7 @@ public class MainActivity extends AppCompatActivity implements
     @SuppressWarnings("LocalCanBeFinal")
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
+        if(android.os.Build.VERSION.SDK_INT>=31) return super.onOptionsItemSelected(item);
         SharedPreferences prefs = context.getSharedPreferences("substratum_state", Context.MODE_PRIVATE);
         switch (item.getItemId()) {
             case android.R.id.home:
@@ -673,6 +738,7 @@ public class MainActivity extends AppCompatActivity implements
      */
     public void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if(android.os.Build.VERSION.SDK_INT>=31){ handleModernApk(requestCode,resultCode,data); return; }
         switch (requestCode) {
             case PERMISSIONS_REQUEST_DRAW_OVER_OTHER_APPS:
                 if (!checkUsagePermissions(context)) {
@@ -706,6 +772,7 @@ public class MainActivity extends AppCompatActivity implements
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        if(android.os.Build.VERSION.SDK_INT>=31){if(intent!=null&&intent.getBooleanExtra("launch_manager_fragment",false))openManager();return;}
         if (intent != null) {
             setIntent(intent);
             if (getIntent().getBooleanExtra("launch_manager_fragment", false)) {

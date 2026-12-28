@@ -33,6 +33,7 @@ public class RescueActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (projekt.substratum.activities.modernoms.OmsDiagnosticsActivity.redirect(this)) return;
         if (Systems.isSamsungDevice(Substratum.getInstance())) {
             if (Systems.isNewSamsungDeviceAndromeda(Substratum.getInstance()) ||
                     Systems.isNewSamsungDevice()) {

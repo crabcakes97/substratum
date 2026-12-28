@@ -71,7 +71,7 @@ import static projekt.substratum.common.Systems.isNewSamsungDevice;
 import static projekt.substratum.common.Systems.isNewSamsungDeviceAndromeda;
 import static projekt.substratum.common.commands.FileOperations.delete;
 
-public class SettingsFragment extends PreferenceFragmentCompat {
+public class SettingsFragment extends projekt.substratum.activities.modernoms.ModernSettingsFragment {
 
     public StringBuilder platformSummary;
     public Preference systemPlatform;
@@ -93,6 +93,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
             Bundle bundle,
             String s) {
         context = getContext();
+        if(Build.VERSION.SDK_INT>=31){super.onCreatePreferences(bundle,s);return;}
 
         boolean isSamsung = Systems.isSamsungDevice(context);
         boolean isOMS = Systems.checkOMS(context);

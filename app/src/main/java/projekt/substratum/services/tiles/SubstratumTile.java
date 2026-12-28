@@ -18,6 +18,7 @@ public class SubstratumTile extends TileService {
 
     @Override
     public void onClick() {
+        if (android.os.Build.VERSION.SDK_INT >= 31) return;
         try {
             Intent intent = new Intent(this, LauncherActivity.class);
             intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

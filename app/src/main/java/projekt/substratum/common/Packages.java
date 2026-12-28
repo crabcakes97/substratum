@@ -681,9 +681,9 @@ public class Packages {
                 // By default, we will have to enforce continuation to false, if a poorly adapted
                 // theme did not implement the proper meta data.
                 boolean canContinue = false;
-                if ((appInfo.metaData.getString(metadataName) != null) &&
+                if (appInfo.metaData != null && (appInfo.metaData.getString(metadataName) != null) &&
                         (appInfo.metaData.getString(metadataAuthor) != null) &&
-                        (appInfo.metaData.getString(metadataVersion) != null)) {
+                        (appInfo.metaData.containsKey(metadataVersion))) {
                     // Check if Samsung, and block the showing of the theme if the theme does not
                     // support samsung intentionally!
                     boolean samsungSupport =

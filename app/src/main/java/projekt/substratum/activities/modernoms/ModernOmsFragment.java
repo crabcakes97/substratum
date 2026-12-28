@@ -1,0 +1,326 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later. CRONCH Labs / crabcakes97. */
+package projekt.substratum.activities.modernoms;
+import android.app.AlertDialog;
+import android.content.Intent;
+import android.os.Bundle;
+import android.os.Build;
+import android.os.Process;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.view.*;
+import android.widget.*;
+import androidx.annotation.NonNull;
+import androidx.fragment.app.Fragment;
+import androidx.preference.PreferenceManager;
+import androidx.recyclerview.widget.*;
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
+import java.util.*;
+import projekt.substratum.MainActivity;
+import projekt.substratum.R;
+import projekt.substratum.modernoms.*;
+/** Native OMS inventory in the original manager, priority and profile layouts. */
+public final class ModernOmsFragment extends Fragment {
+    private static OmsReadOnlyProbe.Snapshot latest;
+    private static boolean scanning;
+    // Root identity is independent of potentially slow OMS service/list queries.
+    private static boolean rootVerifiedNow,rootIdentityKnown;
+    private static long lastCheckStart;
+    private static boolean queuedRetry;
+    private static int automaticRetryBudget=1;
+    private static final long ROOT_RECHECK_MS=2000;
+    private static final android.os.Handler mainHandler=new android.os.Handler(android.os.Looper.getMainLooper());
+    private static java.lang.ref.WeakReference<MainActivity> foregroundHost=new java.lang.ref.WeakReference<>(null);
+    private static void refreshVisible(MainActivity host){
+        MainActivity visible=foregroundHost.get();if(visible!=null)host=visible;
+        if(host.isFinishing()||host.isDestroyed())return;
+        Fragment f=host.getSupportFragmentManager().findFragmentById(R.id.main);
+        if(f instanceof ModernOmsFragment)((ModernOmsFragment)f).render();
+    }
+    /**
+     * Called from actual foreground/fragment resume, not pre-window onCreate.
+     * Retry an initially unavailable session on navigation/resume; one bounded
+     * follow-up if the root grant dialog overlapped the first probe.
+     */
+    public static void ensureRoot(MainActivity host){requestScan(host,false);}
+    private static void requestScan(MainActivity host,boolean explicit){
+        if(host.isFinishing()||host.isDestroyed())return;
+        foregroundHost=new java.lang.ref.WeakReference<>(host);
+        long now=android.os.SystemClock.elapsedRealtime();
+        if(scanning){
+            if(explicit||(!rootIdentityKnown&&automaticRetryBudget>0))queuedRetry=true;
+            return;
+        }
+        if(!explicit&&lastCheckStart!=0&&now-lastCheckStart<ROOT_RECHECK_MS){
+            if(!rootVerifiedNow&&automaticRetryBudget>0&&!queuedRetry){
+                queuedRetry=true;automaticRetryBudget--;
+                mainHandler.postDelayed(()->{queuedRetry=false;MainActivity visible=foregroundHost.get();if(visible!=null&&!rootVerifiedNow)requestScan(visible,true);},ROOT_RECHECK_MS-(now-lastCheckStart));
+            }
+            return;
+        }
+        lastCheckStart=now;scanning=true;rootIdentityKnown=false;rootVerifiedNow=false;
+        refreshVisible(host);
+        new Thread(()->{
+            OmsReadOnlyProbe.Snapshot result=OmsReadOnlyProbe.scan(Build.VERSION.SDK_INT,Process.myUid()/100000,true,
+                (granted,status)->mainHandler.post(()->{
+                    rootIdentityKnown=true;rootVerifiedNow=granted;
+                    PreferenceManager.getDefaultSharedPreferences(host.getApplicationContext()).edit().putBoolean("root_access",granted).apply();
+                    refreshVisible(host);
+                }));
+            mainHandler.post(()->{
+                latest=result;rootIdentityKnown=true;rootVerifiedNow=result.caps.rootGranted;scanning=false;
+                PreferenceManager.getDefaultSharedPreferences(host.getApplicationContext()).edit().putBoolean("root_access",rootVerifiedNow)
+                    .putBoolean("oms_state",result.listSucceeded).apply();
+                refreshVisible(host);
+                boolean follow=queuedRetry&&!rootVerifiedNow&&automaticRetryBudget>0
+                    &&!result.status.toLowerCase(java.util.Locale.ROOT).contains("permission denied");
+                queuedRetry=false;
+                if(follow){automaticRetryBudget--;mainHandler.postDelayed(()->{MainActivity visible=foregroundHost.get();if(visible!=null&&!rootVerifiedNow)requestScan(visible,true);},ROOT_RECHECK_MS);}
+                // No polling loop or bypass. Explicit denial remains denied;
+                // later legitimate foreground navigation may recheck once again.
+            });
+        },"CRONCH native root and OMS").start();
+    }
+    public static boolean hasVerifiedRoot(){return rootIdentityKnown&&rootVerifiedNow;}
+    public static boolean hasVerifiedOms(){return latest!=null&&latest.listSucceeded&&hasVerifiedRoot();}
+    private int generation;
+    private String mode;
+    private View root;
+    private OmsInventory.Entry selectedOverlay;
+    private com.gordonwong.materialsheetfab.MaterialSheetFab<projekt.substratum.util.views.FloatingActionMenu> managerSheet;
+    private projekt.substratum.util.views.FloatingActionMenu managerFab;
+    private RecyclerView managerList;
+    public static ModernOmsFragment create(String mode){ModernOmsFragment f=new ModernOmsFragment();Bundle b=new Bundle();b.putString("mode",mode);f.setArguments(b);return f;}
+    @Override public View onCreateView(@NonNull LayoutInflater inflater,ViewGroup parent,Bundle state){
+        mode=requireArguments().getString("mode","manager");
+        setHasOptionsMenu(true);
+        root=inflater.inflate(mode.equals("profiles")?R.layout.profile_fragment:mode.equals("priorities")?R.layout.priority_loader_fragment:R.layout.manager_fragment,parent,false);
+        if(mode.equals("manager")){
+            root.findViewById(R.id.toggle_zone).setVisibility(View.VISIBLE);
+            root.findViewById(R.id.select_all).setVisibility(View.GONE);
+            managerFab=root.findViewById(R.id.apply_fab);
+            androidx.cardview.widget.CardView sheet=root.findViewById(R.id.fab_sheet);
+            com.gordonwong.materialsheetfab.DimOverlayFrameLayout dim=root.findViewById(R.id.overlay);
+            managerSheet=new com.gordonwong.materialsheetfab.MaterialSheetFab<>(managerFab,sheet,dim,
+                requireContext().getColor(R.color.fab_menu_background_card),requireContext().getColor(R.color.fab_background_color));
+            managerFab.setOnClickListener(v->{if(selectedOverlay!=null&&!scanning)managerSheet.showSheet();else Toast.makeText(requireContext(),"Select a verified overlay",Toast.LENGTH_SHORT).show();});
+            sheetAction(R.id.enable_selected,"Enable selected",()->manageSelected(Boolean.TRUE,false));
+            sheetAction(R.id.disable_selected,"Disable selected",()->manageSelected(Boolean.FALSE,false));
+            sheetAction(R.id.enable_disable_selected,"Toggle selected",()->manageSelected(null,false));
+            sheetAction(R.id.uninstall,"Uninstall Foundry overlay",()->manageSelected(null,true));
+            ((TextView)root.findViewById(R.id.toggle_all_overlays_text)).setText("Connect to native OMS");
+            root.findViewById(R.id.toggle_zone).setOnClickListener(v->scan(true));
+            root.findViewById(R.id.toggle_zone).setVisibility(View.GONE);
+            root.findViewById(R.id.toggle_all_overlays_text).setOnClickListener(v->scan(true));
+            root.findViewById(R.id.no_overlays_enabled).setOnClickListener(v->scan(true));
+            ((SwipeRefreshLayout)root.findViewById(R.id.swipeRefreshLayout)).setOnRefreshListener(()->scan(true));
+            managerFab.hide();
+        } else if(mode.equals("profiles")){
+            root.findViewById(R.id.scheduled_profiles_card).setVisibility(View.GONE);
+            root.findViewById(R.id.restore_card_action_button).setOnClickListener(v->review());
+            ((TextView)root.findViewById(R.id.restore_card_action_button)).setText("Review / restore");
+            root.findViewById(R.id.restore_card_delete_button).setVisibility(View.VISIBLE);
+            root.findViewById(R.id.restore_card_delete_button).setOnClickListener(v->{
+                Spinner sp=root.findViewById(R.id.restore_card_profile_select_spinner);
+                Object selected=sp.getSelectedItem();if(selected==null)return;
+                new AlertDialog.Builder(requireContext()).setTitle("Delete saved inventory?").setMessage(selected.toString())
+                    .setPositiveButton("Delete",(d,w)->{requireContext().getSharedPreferences("cronch_profiles",0).edit().remove(selected.toString()).apply();populateProfiles(null);})
+                    .setNegativeButton(android.R.string.cancel,null).show();});
+            populateProfiles(null);
+            root.findViewById(R.id.backup_card_action_button).setOnClickListener(v->backup());
+            ((TextView)root.findViewById(R.id.backup_card_summary_label)).setText("Save the current verified inventory locally for comparison.");
+            ((TextView)root.findViewById(R.id.restore_card_summary_label)).setText("Review a saved inventory or restore signed fixture and compiler-owned overlays individually. System overlays remain untouched.");
+        }
+        render();
+        // Manager, priorities, and profiles participate in the foreground root lifecycle.
+        return root;
+    }
+    @Override public void onCreateOptionsMenu(Menu menu,MenuInflater inflater){
+        menu.clear();
+        menu.add("Refresh OMS / retry root").setOnMenuItemClickListener(i->{scan(true);return true;});
+        menu.add("Original CRONCH fixture").setOnMenuItemClickListener(i->{FixtureActions.themeDialog(requireActivity());return true;});
+        menu.add("OMS status").setOnMenuItemClickListener(i->{new AlertDialog.Builder(requireContext()).setTitle("Native OMS")
+            .setMessage(latest==null?"Not connected":latest.status).setPositiveButton(android.R.string.ok,null).show();return true;});
+        menu.add("Install APK").setOnMenuItemClickListener(i->{((MainActivity)requireActivity()).chooseApk();return true;});
+        if(!mode.equals("profiles"))menu.add("Toggle system overlays").setOnMenuItemClickListener(i->{
+            android.content.SharedPreferences p=PreferenceManager.getDefaultSharedPreferences(requireContext());
+            p.edit().putBoolean("cronch_all_overlays",!p.getBoolean("cronch_all_overlays",false)).apply();render();return true;});
+    }
+    @Override public void onResume(){super.onResume();if(isAdded())ensureRoot((MainActivity)requireActivity());}
+    private void scan(boolean useRoot){if(isAdded())requestScan((MainActivity)requireActivity(),true);}
+    /** Inspection labels never confer write eligibility. Material You, system,
+     * fabricated and unowned overlays stay outside the selected action paths. */
+    public static String inspectionLabel(android.content.Context context,OmsInventory.Entry e){
+        if(e.fabricatedName!=null)return "Fabricated / dynamic • inspection only";
+        if(e.protectedTarget())return "Platform / Material You target • inspection only";
+        if(FixtureActions.OVERLAY.equals(e.packageName)&&FixtureActions.TARGET.equals(e.target)&&FixtureActions.ready(context))return "Original signed test fixture";
+        if(DeviceThemeCompiler.verifiedInstalled(context,e.packageName,e.target))return "Foundry verified";
+        if(e.packageName.startsWith("org.cronch.generated.o"))return "Earlier QA app-owned • inspection only";
+        try{
+            ApplicationInfo a=context.getPackageManager().getApplicationInfo(e.packageName,0);
+            if((a.flags&(ApplicationInfo.FLAG_SYSTEM|ApplicationInfo.FLAG_UPDATED_SYSTEM_APP))!=0)return "System / OEM • inspection only";
+        }catch(Exception ignored){}
+        return "Unowned or unverified • inspection only";
+    }
+    private boolean installedThemeOverlay(OmsInventory.Entry e){
+        // Filter based on actual theme metadata, never package-name heuristics alone.
+        if(e.fabricatedName!=null)return false;
+        if(FixtureActions.OVERLAY.equals(e.packageName)&&FixtureActions.TARGET.equals(e.target)&&FixtureActions.ready(requireContext()))return true;
+        if(DeviceThemeCompiler.verifiedInstalled(requireContext(),e.packageName,e.target))return true;
+        try{ApplicationInfo info=requireContext().getPackageManager().getApplicationInfo(e.packageName,PackageManager.GET_META_DATA);
+            return (info.flags&(ApplicationInfo.FLAG_SYSTEM|ApplicationInfo.FLAG_UPDATED_SYSTEM_APP))==0
+                && info.metaData!=null&&info.metaData.getString("Substratum_Parent")!=null;
+        }catch(Exception ex){return false;}
+    }
+    private void render(){
+        if(root==null||!isAdded())return;
+        if(mode.equals("profiles")){
+            root.findViewById(R.id.header_loading_bar).setVisibility(View.GONE);return;
+        }
+        boolean manager=mode.equals("manager");
+        RecyclerView list=root.findViewById(manager?R.id.overlays_recycler_view:R.id.recycler_view);
+        View empty=root.findViewById(manager?R.id.no_overlays_enabled:R.id.no_priorities_found);
+        View spinner=root.findViewById(manager?R.id.header_loading_bar:R.id.loading_priorities);
+        spinner.setVisibility(scanning?View.VISIBLE:View.GONE);
+        if(manager)((SwipeRefreshLayout)root.findViewById(R.id.swipeRefreshLayout)).setRefreshing(scanning);
+        boolean all=PreferenceManager.getDefaultSharedPreferences(requireContext()).getBoolean("cronch_all_overlays",false);
+        List<OmsInventory.Entry> rows=new ArrayList<>();
+        if(latest!=null&&latest.listSucceeded)for(OmsInventory.Entry e:latest.inventory)if(all||installedThemeOverlay(e))rows.add(e);
+        empty.setVisibility(rows.isEmpty()&&!scanning?View.VISIBLE:View.GONE);
+        list.setVisibility(rows.isEmpty()?View.GONE:View.VISIBLE);
+        if(rows.isEmpty()){
+            TextView title=empty.findViewById(R.id.no_themes_title),desc=empty.findViewById(R.id.no_themes_description);
+            title.setText(latest==null||!latest.listSucceeded?"Native OMS":"No installed theme overlays");
+            desc.setText(latest==null?"Checking native OMS automatically. Use the menu to retry if root was denied.":!latest.listSucceeded?latest.status:"Native inventory: "+latest.inventory.size()+" overlays. Use the menu to view system overlays or install a theme APK.");
+        }
+        if(manager){root.findViewById(R.id.toggle_zone).setVisibility(View.VISIBLE);((TextView)root.findViewById(R.id.toggle_all_overlays_text)).setText(scanning?(hasVerifiedRoot()?"Root verified • loading overlays…":"Checking root…"):hasVerifiedRoot()?rows.size()+" overlays • Root verified":latest==null?"Checking root…":"Root unavailable • tap to retry");}
+        if(manager){
+            managerList=list;
+            if(selectedOverlay!=null){
+                OmsInventory.Entry fresh=null;for(OmsInventory.Entry e:rows)if(e.identifier().equals(selectedOverlay.identifier()))fresh=e;
+                selectedOverlay=fresh;
+                if(selectedOverlay!=null&&!actionable(selectedOverlay))selectedOverlay=null;
+            }
+            if(selectedOverlay!=null&&!scanning&&hasVerifiedRoot())managerFab.show();else managerFab.hide();
+        }
+        list.setLayoutManager(new LinearLayoutManager(requireContext()));
+        list.setAdapter(new RecyclerView.Adapter<Row>(){
+            @NonNull @Override public Row onCreateViewHolder(@NonNull ViewGroup vg,int t){return new Row(LayoutInflater.from(vg.getContext()).inflate(R.layout.manager_item,vg,false));}
+            @Override public int getItemCount(){return rows.size();}
+            @Override public void onBindViewHolder(@NonNull Row holder,int n){
+                OmsInventory.Entry e=rows.get(n);holder.name.setText(e.identifier());
+                boolean can=manager&&actionable(e);
+                holder.desc.setText(e.target+" • "+e.state+" • "+inspectionLabel(requireContext(),e));
+                holder.checkbox.setOnCheckedChangeListener(null);
+                holder.checkbox.setVisibility(can?View.VISIBLE:View.GONE);
+                holder.checkbox.setChecked(can&&selectedOverlay!=null&&e.identifier().equals(selectedOverlay.identifier()));
+                holder.checkbox.setOnCheckedChangeListener((button,checked)->{if(can){if(checked)selectManager(e);else if(selectedOverlay!=null&&e.identifier().equals(selectedOverlay.identifier())){selectedOverlay=null;managerFab.hide();}}});
+                holder.itemView.setOnClickListener(v->{
+                    if(can){selectManager(e);return;}
+                    AlertDialog.Builder d=new AlertDialog.Builder(requireContext()).setTitle(e.identifier())
+                        .setMessage("Target: "+e.target+"\nState: "+e.state+"\nAndroid user: "+e.user+"\n"+inspectionLabel(requireContext(),e));
+                    if(manager&&fixtureVerified(e)&&e.state!=OmsInventory.State.UNKNOWN&&hasVerifiedRoot()&&!scanning){
+                        boolean enable=e.state==OmsInventory.State.DISABLED;
+                        d.setPositiveButton(enable?"Enable CRONCH fixture":"Disable CRONCH fixture",(dialog,w)->changeFixture(e,enable))
+                            .setNegativeButton(android.R.string.cancel,null);
+                    }else if(manager&&e.state!=OmsInventory.State.UNKNOWN&&hasVerifiedRoot()&&!scanning&&DeviceThemeCompiler.verifiedInstalled(requireContext(),e.packageName,e.target)){
+                        boolean enable=e.state==OmsInventory.State.DISABLED;
+                        d.setPositiveButton(enable?"Enable":"Disable",(dialog,w)->ThemeCompilerActions.apply(requireActivity(),e.packageName,e.target,enable,()->{if(isAdded())scan(true);}))
+                            .setNegativeButton(android.R.string.cancel,null);
+                    }else d.setPositiveButton(android.R.string.ok,null);
+                    d.show();
+                });
+            }
+        });
+    }
+    private boolean actionable(OmsInventory.Entry e){return e!=null&&e.state!=OmsInventory.State.UNKNOWN&&(fixtureVerified(e)||DeviceThemeCompiler.verifiedInstalled(requireContext(),e.packageName,e.target));}
+    private void selectManager(OmsInventory.Entry entry){
+        if(!actionable(entry))return;
+        selectedOverlay=entry;
+        if(managerList!=null&&managerList.getAdapter()!=null)managerList.getAdapter().notifyDataSetChanged();
+        if(hasVerifiedRoot()&&!scanning)managerFab.show();
+    }
+    private void sheetAction(int id,String title,Runnable action){
+        TextView row=root.findViewById(id);row.setText(title);row.setOnClickListener(v->{
+            if(managerSheet==null||selectedOverlay==null)return;
+            managerSheet.setEventListener(new com.gordonwong.materialsheetfab.MaterialSheetFabEventListener(){
+                @Override public void onSheetHidden(){super.onSheetHidden();managerSheet.setEventListener(null);action.run();}
+            });managerSheet.hideSheet();
+        });
+    }
+    private void manageSelected(Boolean enabled,boolean uninstall){
+        OmsInventory.Entry e=selectedOverlay;if(e==null||scanning||!hasVerifiedRoot()||!actionable(e))return;
+        boolean desired=enabled==null?e.state==OmsInventory.State.DISABLED:enabled;
+        if(uninstall){ThemeCompilerActions.uninstall(requireActivity(),e.packageName,e.target,()->{if(isAdded())scan(true);});return;}
+        if(fixtureVerified(e))changeFixture(e,desired);
+        else ThemeCompilerActions.apply(requireActivity(),e.packageName,e.target,desired,()->{if(isAdded())scan(true);});
+    }
+    private boolean fixtureVerified(OmsInventory.Entry e){
+        return FixtureActions.TARGET.equals(e.target)&&FixtureActions.OVERLAY.equals(e.packageName)&&e.fabricatedName==null
+            &&e.user==Process.myUid()/100000&&FixtureActions.ready(requireContext());
+    }
+    private void changeFixture(OmsInventory.Entry e,boolean enable){
+        if(scanning||!fixtureVerified(e))return;
+        FixtureActions.changeDialog(requireActivity(),enable,()->{if(isAdded())scan(true);});
+    }
+    private static final class Row extends RecyclerView.ViewHolder{
+        final TextView name,desc;final CheckBox checkbox;
+        Row(View v){super(v);name=v.findViewById(R.id.tvName);desc=v.findViewById(R.id.desc);checkbox=v.findViewById(R.id.chkSelected);
+            for(int id:new int[]{R.id.type1a,R.id.type1b,R.id.type1c,R.id.type2,R.id.type3,R.id.type4}){View item=v.findViewById(id);if(item!=null)item.setVisibility(View.GONE);}
+        }
+    }
+    private void backup(){
+        if(latest==null||!latest.listSucceeded){
+            new AlertDialog.Builder(requireContext()).setTitle("Connect to native OMS")
+              .setMessage("Root connection is needed to capture a real profile. Connect now, then tap Backup again.")
+              .setPositiveButton("Connect root",(d,w)->scan(true)).setNegativeButton(android.R.string.cancel,null).show();return;
+        }
+        String name=((EditText)root.findViewById(R.id.backup_card_profile_name_entry)).getText().toString().trim();
+        if(name.isEmpty())name="Overlay snapshot";
+        StringBuilder b=new StringBuilder(name+"\nAndroid user: "+Process.myUid()/100000+"\n");
+        for(OmsInventory.Entry e:latest.inventory)b.append(e.target).append(" | ").append(e.identifier()).append(" | ").append(e.state).append('\n');
+        android.content.SharedPreferences profiles=requireContext().getSharedPreferences("cronch_profiles",0);
+        if(!profiles.edit().putString(name,b.toString()).commit()){Toast.makeText(requireContext(),"Backup save failed",Toast.LENGTH_LONG).show();return;}
+        populateProfiles(name);
+        Toast.makeText(requireContext(),"Inventory backup saved: "+name,Toast.LENGTH_SHORT).show();
+    }
+    private void populateProfiles(String preferred){
+        Spinner spinner=root.findViewById(R.id.restore_card_profile_select_spinner);
+        List<String> names=new ArrayList<>(requireContext().getSharedPreferences("cronch_profiles",0).getAll().keySet());
+        Collections.sort(names);
+        ArrayAdapter<String> adapter=new ArrayAdapter<>(requireContext(),android.R.layout.simple_spinner_item,names);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);spinner.setAdapter(adapter);
+        if(preferred!=null&&names.contains(preferred))spinner.setSelection(names.indexOf(preferred));
+    }
+    private void review(){
+        Spinner spinner=root.findViewById(R.id.restore_card_profile_select_spinner);
+        Object selected=spinner.getSelectedItem();
+        String text=selected==null?"No inventory backup yet.":requireContext().getSharedPreferences("cronch_profiles",0).getString(selected.toString(),"No inventory backup yet.");
+        AlertDialog.Builder dialog=new AlertDialog.Builder(requireContext()).setTitle("Saved inventory").setMessage(text).setNegativeButton(android.R.string.cancel,null);
+        String prefix=FixtureActions.TARGET+" | "+FixtureActions.OVERLAY+" | ";
+        Boolean saved=null;
+        for(String line:text.split("\n")){
+            if(line.equals(prefix+"ENABLED"))saved=true;
+            if(line.equals(prefix+"DISABLED"))saved=false;
+        }
+        final List<String> labels=new ArrayList<>(),ids=new ArrayList<>(),targets=new ArrayList<>();final List<Boolean> states=new ArrayList<>();
+        if(saved!=null&&FixtureActions.ready(requireContext())){
+            labels.add("CRONCH Purple fixture → "+(saved?"enabled":"disabled"));ids.add(FixtureActions.OVERLAY);targets.add(FixtureActions.TARGET);states.add(saved);
+        }
+        for(String line:text.split("\\n")){
+            String[] cells=line.split(" \\| ",-1);
+            if(cells.length!=3||(!cells[2].equals("ENABLED")&&!cells[2].equals("DISABLED")))continue;
+            if(DeviceThemeCompiler.verifiedInstalled(requireContext(),cells[1],cells[0])){
+                labels.add(cells[0]+" → "+cells[2]);ids.add(cells[1]);targets.add(cells[0]);states.add(cells[2].equals("ENABLED"));
+            }
+        }
+        if(!labels.isEmpty())dialog.setPositiveButton("Restore verified overlay",(d,w)->new AlertDialog.Builder(requireContext())
+            .setTitle("Restore one saved overlay state").setItems(labels.toArray(new String[0]),(dd,index)->{
+                if(FixtureActions.OVERLAY.equals(ids.get(index)))FixtureActions.changeDialog(requireActivity(),states.get(index),()->{if(isAdded())scan(true);});
+                else ThemeCompilerActions.apply(requireActivity(),ids.get(index),targets.get(index),states.get(index),()->{if(isAdded())scan(true);});
+            }).setNegativeButton(android.R.string.cancel,null).show());
+        else dialog.setPositiveButton(android.R.string.ok,null);
+        dialog.show();
+    }
+    @Override public void onDestroyView(){generation++;root=null;managerFab=null;managerSheet=null;managerList=null;selectedOverlay=null;super.onDestroyView();}
+}

@@ -8,7 +8,7 @@
 <resources>
     <color name="colorPrimary">#212121</color>
     <color name="colorPrimaryDark">@color/colorPrimary</color>
-    <color name="colorAccent">#d6d6d6</color>
+    <color name="colorAccent">#C59BFF</color>
     <color name="colorRipple">#73ffffff</color>
     <color name="navigationBarColor">@color/colorPrimaryDark</color>
     <color name="navigation_bar_divider">@android:color/transparent</color>

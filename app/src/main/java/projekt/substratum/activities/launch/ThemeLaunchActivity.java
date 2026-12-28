@@ -91,6 +91,7 @@ public class ThemeLaunchActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (projekt.substratum.activities.modernoms.OmsDiagnosticsActivity.redirect(this)) return;
         int intentId = (int) ThreadLocalRandom.current().nextLong(0L, 9999L);
 
         Intent activityExtras = getIntent();

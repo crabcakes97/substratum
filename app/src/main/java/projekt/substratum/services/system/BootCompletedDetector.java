@@ -55,6 +55,7 @@ public class BootCompletedDetector extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
+        if (android.os.Build.VERSION.SDK_INT >= 31) return;
         if (BOOT_COMPLETED.equals(intent.getAction())) {
             this.context = context;
             if (prefs.getBoolean(SCHEDULED_PROFILE_ENABLED, false)) {

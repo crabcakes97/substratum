@@ -19,6 +19,7 @@ public class FloatUiButtonReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
+        if (android.os.Build.VERSION.SDK_INT >= 31) return;
         SharedPreferences prefs = Substratum.getPreferences();
         if (prefs.getBoolean("floatui_show_android_system_overlays", true)) {
             prefs.edit().putBoolean("floatui_show_android_system_overlays", false).apply();

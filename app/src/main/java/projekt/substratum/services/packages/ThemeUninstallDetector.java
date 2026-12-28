@@ -47,6 +47,7 @@ public class ThemeUninstallDetector extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
+        if (android.os.Build.VERSION.SDK_INT >= 31) return;
         if (PACKAGE_FULLY_REMOVED.equals(intent.getAction())) {
             Uri packageName = intent.getData();
             String packageName1;

@@ -70,6 +70,7 @@ public class ScheduledProfileService extends JobService {
 
     @Override
     public boolean onStartJob(JobParameters params) {
+        if (android.os.Build.VERSION.SDK_INT >= 31) return false;
         context = this;
         jobParameters = params;
         notificationManager =

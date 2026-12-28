@@ -30,6 +30,7 @@ public class FloatUILaunchActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (projekt.substratum.activities.modernoms.OmsDiagnosticsActivity.redirect(this)) return;
         if (Settings.canDrawOverlays(getApplicationContext()) &&
                 checkUsagePermissions(getApplicationContext())) {
             if (!isServiceRunning(SubstratumFloatInterface.class, getApplicationContext())) {

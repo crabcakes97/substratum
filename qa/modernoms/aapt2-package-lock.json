@@ -1,0 +1,693 @@
+{
+  "source_packages": [
+    {
+      "package": "aapt2",
+      "path": "pool/main/a/aapt2/aapt2_16.0.0.4-4_aarch64.deb",
+      "sha256": "1b3e4d716670d78fed4a66e04a1ba92827a36fe3000e9bef98208392f3100050"
+    },
+    {
+      "package": "abseil-cpp",
+      "path": "pool/main/a/abseil-cpp/abseil-cpp_20260817.0_aarch64.deb",
+      "sha256": "b698963bb7096494ad928ce89cd869a53e6adf0b05f5f407b40fda9c85c6e2b0"
+    },
+    {
+      "package": "libprotobuf",
+      "path": "pool/main/libp/libprotobuf/libprotobuf_2:36.2-1_aarch64.deb",
+      "sha256": "daa3b9169e094644ba95c35d40a5cc283473144decc7dae8396c49cc51440815"
+    },
+    {
+      "package": "fmt",
+      "path": "pool/main/f/fmt/fmt_1:12.2.1_aarch64.deb",
+      "sha256": "562111c110ef5b8ebdfd0688c8d63c890aa255e0091567d2fabbe86f49a0b537"
+    },
+    {
+      "package": "libc++",
+      "path": "pool/main/libc/libc++/libc++_30_aarch64.deb",
+      "sha256": "53d0b84a7ba7459024257cb94d5b136fe13ef858567f65a8064b35950799f2ca"
+    },
+    {
+      "package": "libexpat",
+      "path": "pool/main/libe/libexpat/libexpat_2.11.0_aarch64.deb",
+      "sha256": "ac744cb7cd047997da4410ca11d356ca9c952aa474b14a0032414d5677e0fbf1"
+    },
+    {
+      "package": "libpng",
+      "path": "pool/main/libp/libpng/libpng_1.6.59_aarch64.deb",
+      "sha256": "32d61f0b1a60cf7283aa3a80e288737493df2c6b84c8c749606b77c94a10f2b2"
+    },
+    {
+      "package": "libzopfli",
+      "path": "pool/main/libz/libzopfli/libzopfli_1.0.3-5_aarch64.deb",
+      "sha256": "95cd7cb2209fbafb25825f5fcd4f86f021512175608e038b1c3d8d3fa0a4fe40"
+    },
+    {
+      "package": "zlib",
+      "path": "pool/main/z/zlib/zlib_1.4_aarch64.deb",
+      "sha256": "e3027565ae50bcd8ba5113c988b589754ae192c9cc3e6afbe3e4ed7c06b2598e"
+    }
+  ],
+  "repacked_elf": [
+    {
+      "file": "libcronch_aapt2.so",
+      "original": "aapt2",
+      "sha256": "8098b2e3379a3d55196b4d2976b0e4e7c84c2832dd578ab24e7db5af1fab4bd8",
+      "dependencies": [
+        "libfmt.so",
+        "libz.so",
+        "libpng16.so",
+        "libexpat.so",
+        "libprotobuf.so",
+        "libabsl_log_internal_message.so",
+        "libabsl_hash.so",
+        "libc++_shared.so",
+        "libdl.so",
+        "libc.so"
+      ]
+    },
+    {
+      "file": "libfmt.so",
+      "original": "libfmt.so",
+      "sha256": "e296eb4a58645c05a5fd91270a51c0583977eec26c750d033c574cd8d729689e",
+      "dependencies": [
+        "libc++_shared.so",
+        "libdl.so",
+        "libc.so"
+      ]
+    },
+    {
+      "file": "libz.so",
+      "original": "libz.so.1",
+      "sha256": "438d142e0856085d957e022bbda2ea8af8987c10b7a249adca0103c3baaf29bf",
+      "dependencies": [
+        "libc.so"
+      ]
+    },
+    {
+      "file": "libpng16.so",
+      "original": "libpng16.so",
+      "sha256": "65940deefc663863217350d86595712b628608b7ac5d5855de66343ae348539c",
+      "dependencies": [
+        "libz.so",
+        "libm.so",
+        "libc.so"
+      ]
+    },
+    {
+      "file": "libexpat.so",
+      "original": "libexpat.so.1",
+      "sha256": "282cf54041b98eeb0963a4fbe602946b4f0466c38764cbf1a74a59e14907e8bd",
+      "dependencies": [
+        "libc.so"
+      ]
+    },
+    {
+      "file": "libprotobuf.so",
+      "original": "libprotobuf.so",
+      "sha256": "a4769395854e3378ead348922a6ff542e47450b2a2e6c8d60e64ab6b1d40515e",
+      "dependencies": [
+        "libc.so",
+        "libz.so",
+        "libabsl_die_if_null.so",
+        "libabsl_statusor.so",
+        "libutf8_validity.so",
+        "libabsl_log_internal_check_op.so",
+        "libabsl_log_internal_conditions.so",
+        "libabsl_log_internal_message.so",
+        "libabsl_log_internal_nullguard.so",
+        "libabsl_raw_hash_set.so",
+        "libabsl_status.so",
+        "libabsl_cord.so",
+        "libabsl_cordz_info.so",
+        "libabsl_cord_internal.so",
+        "libabsl_hash.so",
+        "libabsl_synchronization.so",
+        "libabsl_time.so",
+        "libabsl_time_zone.so",
+        "libabsl_str_format_internal.so",
+        "libabsl_strings.so",
+        "libabsl_int128.so",
+        "libabsl_base.so",
+        "libabsl_spinlock_wait.so",
+        "libc++_shared.so",
+        "libdl.so"
+      ]
+    },
+    {
+      "file": "libabsl_log_internal_message.so",
+      "original": "libabsl_log_internal_message.so",
+      "sha256": "731cdeb7829c5ae325f85960a93c62c34d752495ce16005db28f043ed65f7a66",
+      "dependencies": [
+        "libabsl_examine_stack.so",
+        "libabsl_log_internal_format.so",
+        "libabsl_log_internal_nullguard.so",
+        "libabsl_log_internal_structured_proto.so",
+        "libabsl_strerror.so",
+        "libabsl_log_internal_log_sink_set.so",
+        "libabsl_log_internal_globals.so",
+        "libabsl_log_globals.so",
+        "libabsl_log_internal_proto.so",
+        "libabsl_time.so",
+        "libabsl_strings_internal.so",
+        "libabsl_throw_delegate.so",
+        "libabsl_base.so",
+        "libabsl_raw_logging_internal.so",
+        "libc.so",
+        "libc++_shared.so",
+        "libdl.so"
+      ]
+    },
+    {
+      "file": "libabsl_hash.so",
+      "original": "libabsl_hash.so",
+      "sha256": "403c41a482a443923c3d880e7600f2b0c98d89e567c467b1f1751b4111dd61d7",
+      "dependencies": [
+        "libabsl_city.so",
+        "libc.so"
+      ]
+    },
+    {
+      "file": "libc++_shared.so",
+      "original": "libc++_shared.so",
+      "sha256": "ac990536b373685c2be46ab5a6b3c68936c462ac5b6e60eee3c09e4a6f7d52d7",
+      "dependencies": [
+        "libc.so",
+        "libm.so",
+        "libdl.so"
+      ]
+    },
+    {
+      "file": "libabsl_die_if_null.so",
+      "original": "libabsl_die_if_null.so",
+      "sha256": "fb1c16846720800dfa1ce7718ab2e8ef6d3e9ff2b61d5999fe17bd4b4defeaa2",
+      "dependencies": [
+        "libabsl_log_internal_message.so",
+        "libabsl_strings.so",
+        "libc.so",
+        "libc++_shared.so"
+      ]
+    },
+    {
+      "file": "libabsl_statusor.so",
+      "original": "libabsl_statusor.so",
+      "sha256": "407aa65dde03d0134c1746d0cf55df69bd62df405419628b0867f98c96dc5d2e",
+      "dependencies": [
+        "libabsl_status.so",
+        "libabsl_strings.so",
+        "libabsl_base.so",
+        "libabsl_raw_logging_internal.so",
+        "libabsl_spinlock_wait.so",
+        "libc.so",
+        "libc++_shared.so",
+        "libdl.so"
+      ]
+    },
+    {
+      "file": "libutf8_validity.so",
+      "original": "libutf8_validity.so",
+      "sha256": "9ac284663e8b038dce29f546374bb5c09ce0d6b31276a57da37ef6bf1deef192",
+      "dependencies": [
+        "libc.so"
+      ]
+    },
+    {
+      "file": "libabsl_log_internal_check_op.so",
+      "original": "libabsl_log_internal_check_op.so",
+      "sha256": "993dc341979ae88ce9901e5533dca1e2e4d59f95ae368f282da4f5d877f79663",
+      "dependencies": [
+        "libabsl_leak_check.so",
+        "libabsl_log_internal_nullguard.so",
+        "libabsl_strings.so",
+        "libc.so",
+        "libc++_shared.so",
+        "libdl.so"
+      ]
+    },
+    {
+      "file": "libabsl_log_internal_conditions.so",
+      "original": "libabsl_log_internal_conditions.so",
+      "sha256": "f1de08dc60d1485fd3f44e9b0c38d269a7274a3f231436b82377f13ac08298da",
+      "dependencies": [
+        "libabsl_base.so",
+        "libc.so"
+      ]
+    },
+    {
+      "file": "libabsl_log_internal_nullguard.so",
+      "original": "libabsl_log_internal_nullguard.so",
+      "sha256": "63dcb2886c175439baa1d22ceafa51f5f3c16923f6ac8846f33b29e77e410cbd",
+      "dependencies": [
+        "libc.so"
+      ]
+    },
+    {
+      "file": "libabsl_raw_hash_set.so",
+      "original": "libabsl_raw_hash_set.so",
+      "sha256": "1d5e3d9aabcacf2d41ccc36c97192036cc3a9c0bff60dd726e02ce159846e0cc",
+      "dependencies": [
+        "libabsl_hashtablez_sampler.so",
+        "libabsl_hash.so",
+        "libabsl_raw_logging_internal.so",
+        "libc.so",
+        "libc++_shared.so"
+      ]
+    },
+    {
+      "file": "libabsl_status.so",
+      "original": "libabsl_status.so",
+      "sha256": "8fc390eb8a78aeebbeec76c3f52aca9b937e243a6fb162c81ca687336227023a",
+      "dependencies": [
+        "libabsl_cord.so",
+        "libabsl_leak_check.so",
+        "libabsl_strerror.so",
+        "libabsl_cordz_info.so",
+        "libabsl_cord_internal.so",
+        "libabsl_hash.so",
+        "libabsl_strings.so",
+        "libc.so",
+        "libabsl_throw_delegate.so",
+        "libc++_shared.so",
+        "libdl.so"
+      ]
+    },
+    {
+      "file": "libabsl_cord.so",
+      "original": "libabsl_cord.so",
+      "sha256": "a5b41ba3b6de9a3c595ea39ed2dbaa86df3d702279c7d401507394562528d794",
+      "dependencies": [
+        "libabsl_cordz_info.so",
+        "libabsl_cord_internal.so",
+        "libabsl_crc_cord_state.so",
+        "libabsl_cordz_functions.so",
+        "libabsl_strings.so",
+        "libabsl_throw_delegate.so",
+        "libabsl_raw_logging_internal.so",
+        "libc.so",
+        "libc++_shared.so",
+        "libdl.so"
+      ]
+    },
+    {
+      "file": "libabsl_cordz_info.so",
+      "original": "libabsl_cordz_info.so",
+      "sha256": "23de53b8c7cf3675b6ddfcf36cabb55d3fb638e2056640ec5585dbc5cfed4923",
+      "dependencies": [
+        "libabsl_cord_internal.so",
+        "libabsl_cordz_handle.so",
+        "libabsl_synchronization.so",
+        "libabsl_stacktrace.so",
+        "libabsl_time.so",
+        "libc.so",
+        "libc++_shared.so",
+        "libdl.so"
+      ]
+    },
+    {
+      "file": "libabsl_cord_internal.so",
+      "original": "libabsl_cord_internal.so",
+      "sha256": "7cfe55517d3abb609ba0e4abf6bf20150e3fe88fa418aab490bd5b17d847d01d",
+      "dependencies": [
+        "libabsl_crc_cord_state.so",
+        "libabsl_strings.so",
+        "libc.so",
+        "libabsl_raw_logging_internal.so",
+        "libc++_shared.so",
+        "libdl.so"
+      ]
+    },
+    {
+      "file": "libabsl_synchronization.so",
+      "original": "libabsl_synchronization.so",
+      "sha256": "be23da60f2553b9b1b2f10cd65c4b723a8209d839ead25d5c8e495db4858d796",
+      "dependencies": [
+        "libabsl_kernel_timeout_internal.so",
+        "libabsl_stacktrace.so",
+        "libabsl_time.so",
+        "libabsl_tracing_internal.so",
+        "libabsl_malloc_internal.so",
+        "libabsl_base.so",
+        "libabsl_raw_logging_internal.so",
+        "libc.so",
+        "libabsl_spinlock_wait.so",
+        "libc++_shared.so",
+        "libdl.so"
+      ]
+    },
+    {
+      "file": "libabsl_time.so",
+      "original": "libabsl_time.so",
+      "sha256": "243584661f503ff4506601ce320c9157985e5a3d86080bb23e5f828971b0dc9f",
+      "dependencies": [
+        "libabsl_strings.so",
+        "libabsl_time_zone.so",
+        "libabsl_raw_logging_internal.so",
+        "libc.so",
+        "libc++_shared.so",
+        "libm.so",
+        "libdl.so"
+      ]
+    },
+    {
+      "file": "libabsl_time_zone.so",
+      "original": "libabsl_time_zone.so",
+      "sha256": "852aa76491903e35610f580c8d38e8c4c7f43ad15566ca1356276cf45e21c0b1",
+      "dependencies": [
+        "libc.so",
+        "libc++_shared.so",
+        "libdl.so"
+      ]
+    },
+    {
+      "file": "libabsl_str_format_internal.so",
+      "original": "libabsl_str_format_internal.so",
+      "sha256": "9b9fa2acbd4da55d1553c912fd08e5903470271c6021e14966e331357b71307c",
+      "dependencies": [
+        "libabsl_strings.so",
+        "libabsl_int128.so",
+        "libabsl_strings_internal.so",
+        "libc.so",
+        "libc++_shared.so",
+        "libm.so",
+        "libdl.so"
+      ]
+    },
+    {
+      "file": "libabsl_strings.so",
+      "original": "libabsl_strings.so",
+      "sha256": "ef3031cc90bca90780fd4adfa99be84eba55a892dfdc3623988afcb654122e79",
+      "dependencies": [
+        "libabsl_strings_internal.so",
+        "libabsl_throw_delegate.so",
+        "libabsl_raw_logging_internal.so",
+        "libc.so",
+        "libc++_shared.so",
+        "libm.so",
+        "libdl.so"
+      ]
+    },
+    {
+      "file": "libabsl_int128.so",
+      "original": "libabsl_int128.so",
+      "sha256": "ee923b5cfe54bbc0cf1c3446fe37bdd17cee08dac72274db7381191f35cb40ed",
+      "dependencies": [
+        "libc.so",
+        "libc++_shared.so",
+        "libm.so",
+        "libdl.so"
+      ]
+    },
+    {
+      "file": "libabsl_base.so",
+      "original": "libabsl_base.so",
+      "sha256": "eda71f17edac6ed1484137b1e14801950f327beb2f42fd3090d60a6ee4affdc8",
+      "dependencies": [
+        "libabsl_raw_logging_internal.so",
+        "libabsl_spinlock_wait.so",
+        "libc.so",
+        "libc++_shared.so",
+        "libdl.so"
+      ]
+    },
+    {
+      "file": "libabsl_spinlock_wait.so",
+      "original": "libabsl_spinlock_wait.so",
+      "sha256": "1606cfa060e7ff12d70ec196dfdb6d8607e3c49e4caac0a445676efbf704b17d",
+      "dependencies": [
+        "libc++_shared.so",
+        "libdl.so",
+        "libc.so"
+      ]
+    },
+    {
+      "file": "libabsl_examine_stack.so",
+      "original": "libabsl_examine_stack.so",
+      "sha256": "ace621628c2b65b93e9ea93ab1a22f07a51f456a70572c21a0dffbc5d5eb3b92",
+      "dependencies": [
+        "libabsl_stacktrace.so",
+        "libabsl_symbolize.so",
+        "libc.so"
+      ]
+    },
+    {
+      "file": "libabsl_log_internal_format.so",
+      "original": "libabsl_log_internal_format.so",
+      "sha256": "1db30ceeb78a9f6816c87163884176e24964f161b426ea7f7ae800cb97ee90c6",
+      "dependencies": [
+        "libabsl_log_internal_globals.so",
+        "libabsl_time.so",
+        "libabsl_str_format_internal.so",
+        "libabsl_strings.so",
+        "libc.so"
+      ]
+    },
+    {
+      "file": "libabsl_log_internal_structured_proto.so",
+      "original": "libabsl_log_internal_structured_proto.so",
+      "sha256": "80ac71f2b158212d47774c3a3338c350b0e5f9f71387e55421810121c95db8a7",
+      "dependencies": [
+        "libabsl_log_internal_proto.so",
+        "libc.so",
+        "libc++_shared.so"
+      ]
+    },
+    {
+      "file": "libabsl_strerror.so",
+      "original": "libabsl_strerror.so",
+      "sha256": "cbbee739edeadfe4c2f04f2b598f12bd07bb43b2b2c7df4c73159f0403776716",
+      "dependencies": [
+        "libc++_shared.so",
+        "libdl.so",
+        "libc.so"
+      ]
+    },
+    {
+      "file": "libabsl_log_internal_log_sink_set.so",
+      "original": "libabsl_log_internal_log_sink_set.so",
+      "sha256": "9292fd82c1ca0ea91670a629cec02ff61d7954769859b16228641341b178b1ac",
+      "dependencies": [
+        "libabsl_log_internal_globals.so",
+        "libabsl_log_globals.so",
+        "libabsl_log_sink.so",
+        "liblog.so",
+        "libabsl_synchronization.so",
+        "libabsl_base.so",
+        "libabsl_raw_logging_internal.so",
+        "libabsl_spinlock_wait.so",
+        "libc.so",
+        "libc++_shared.so",
+        "libdl.so"
+      ]
+    },
+    {
+      "file": "libabsl_log_internal_globals.so",
+      "original": "libabsl_log_internal_globals.so",
+      "sha256": "96d1a897d443b28e7d28627a7c9a5449603b434f7ed66b32bf5c36151f30bf0a",
+      "dependencies": [
+        "libabsl_raw_logging_internal.so",
+        "libc.so",
+        "libc++_shared.so"
+      ]
+    },
+    {
+      "file": "libabsl_log_globals.so",
+      "original": "libabsl_log_globals.so",
+      "sha256": "c5da922a915ace58082337cddf92416ac78e8b0696e4033f42a9f8feefe7b519",
+      "dependencies": [
+        "libabsl_hash.so",
+        "libabsl_raw_logging_internal.so",
+        "libc.so",
+        "libc++_shared.so",
+        "libdl.so"
+      ]
+    },
+    {
+      "file": "libabsl_log_internal_proto.so",
+      "original": "libabsl_log_internal_proto.so",
+      "sha256": "36a81ee08b26f6b74bf3724116360989fb6aebe415441b78dcf130ba8e7b49b2",
+      "dependencies": [
+        "libc.so"
+      ]
+    },
+    {
+      "file": "libabsl_strings_internal.so",
+      "original": "libabsl_strings_internal.so",
+      "sha256": "635c86e29d8bd1b7cbd8dd0e5e1b4bdbd50f228d3aa2a25749ea1ba456526a67",
+      "dependencies": [
+        "libc.so",
+        "libabsl_raw_logging_internal.so",
+        "libc++_shared.so",
+        "libdl.so"
+      ]
+    },
+    {
+      "file": "libabsl_throw_delegate.so",
+      "original": "libabsl_throw_delegate.so",
+      "sha256": "f473f35387621dde0e422df14e4e1818b42c988df0482f33c2dfc1fb53d079cf",
+      "dependencies": [
+        "libc++_shared.so",
+        "libdl.so",
+        "libc.so"
+      ]
+    },
+    {
+      "file": "libabsl_raw_logging_internal.so",
+      "original": "libabsl_raw_logging_internal.so",
+      "sha256": "557635ad5886349b8a8948bb772364c69949b06016e754f3e0649890017b1396",
+      "dependencies": [
+        "libc++_shared.so",
+        "libdl.so",
+        "libc.so"
+      ]
+    },
+    {
+      "file": "libabsl_city.so",
+      "original": "libabsl_city.so",
+      "sha256": "ddce3c3c966835411da8068d983de356db6d3bfe037a360a5e68fbf4fbd3b0c1",
+      "dependencies": [
+        "libc.so"
+      ]
+    },
+    {
+      "file": "libabsl_leak_check.so",
+      "original": "libabsl_leak_check.so",
+      "sha256": "7f9fe5ec09eadb046a31b237619daa5b99f2099e0e18295e0c998f4ea1e3420e",
+      "dependencies": [
+        "libc.so"
+      ]
+    },
+    {
+      "file": "libabsl_hashtablez_sampler.so",
+      "original": "libabsl_hashtablez_sampler.so",
+      "sha256": "06f2a7a0e3905c59c5791af9c4402067cbd4b2cf34dc921e38c806341bc265a6",
+      "dependencies": [
+        "libabsl_synchronization.so",
+        "libabsl_time.so",
+        "libabsl_stacktrace.so",
+        "libabsl_raw_logging_internal.so",
+        "libc.so",
+        "libc++_shared.so",
+        "libdl.so"
+      ]
+    },
+    {
+      "file": "libabsl_crc_cord_state.so",
+      "original": "libabsl_crc_cord_state.so",
+      "sha256": "7ce24530bc6696dd36cc79a0d9b4d3363167c13db9f598158bfc7a57ca40770d",
+      "dependencies": [
+        "libabsl_crc32c.so",
+        "libc.so",
+        "libc++_shared.so",
+        "libdl.so"
+      ]
+    },
+    {
+      "file": "libabsl_cordz_functions.so",
+      "original": "libabsl_cordz_functions.so",
+      "sha256": "f343592cc3cf889f7aa9f4e85a3de21dc8499d606aa55b4badb0c9da08bce8cf",
+      "dependencies": [
+        "libabsl_exponential_biased.so",
+        "libc++_shared.so",
+        "libc.so"
+      ]
+    },
+    {
+      "file": "libabsl_cordz_handle.so",
+      "original": "libabsl_cordz_handle.so",
+      "sha256": "882ccafa9bfff3ee67721ff68908a565a26bb5884e1e5daed75f0d3ef92e1057",
+      "dependencies": [
+        "libabsl_synchronization.so",
+        "libc.so",
+        "libc++_shared.so",
+        "libdl.so"
+      ]
+    },
+    {
+      "file": "libabsl_stacktrace.so",
+      "original": "libabsl_stacktrace.so",
+      "sha256": "30a8571c9374585d3d553b4e94d3bf1982daa3b7ba3f43bf752250ef729a84ae",
+      "dependencies": [
+        "libc.so"
+      ]
+    },
+    {
+      "file": "libabsl_kernel_timeout_internal.so",
+      "original": "libabsl_kernel_timeout_internal.so",
+      "sha256": "398cdf0a5a662f0264bd785fc625c6956a544fc6de97674483ea52b93fcc33f7",
+      "dependencies": [
+        "libabsl_time.so",
+        "libabsl_raw_logging_internal.so",
+        "libc.so",
+        "libc++_shared.so"
+      ]
+    },
+    {
+      "file": "libabsl_tracing_internal.so",
+      "original": "libabsl_tracing_internal.so",
+      "sha256": "11d3d2386d894ad4bc190a5e9e84f7ebe2c3555e95bc03e4637b1dada928bf18",
+      "dependencies": [
+        "libc.so"
+      ]
+    },
+    {
+      "file": "libabsl_malloc_internal.so",
+      "original": "libabsl_malloc_internal.so",
+      "sha256": "19475d44a8134ab5914fd156890da99b051272d4435fa5906612920b791b6d69",
+      "dependencies": [
+        "libabsl_base.so",
+        "libabsl_raw_logging_internal.so",
+        "libc.so",
+        "libabsl_spinlock_wait.so",
+        "libc++_shared.so",
+        "libdl.so"
+      ]
+    },
+    {
+      "file": "libabsl_symbolize.so",
+      "original": "libabsl_symbolize.so",
+      "sha256": "27326218123b11b88217e4e65fa26c6963c81b881680d9bc413bcb7b73e7f22a",
+      "dependencies": [
+        "libabsl_malloc_internal.so",
+        "libc.so"
+      ]
+    },
+    {
+      "file": "libabsl_log_sink.so",
+      "original": "libabsl_log_sink.so",
+      "sha256": "b798953fb2def8599f5dec6bc055afc102934653854b31b3d4f8f8827eb29bfb",
+      "dependencies": [
+        "libc.so",
+        "libc++_shared.so"
+      ]
+    },
+    {
+      "file": "libabsl_crc32c.so",
+      "original": "libabsl_crc32c.so",
+      "sha256": "8eaf08e2e04ec950c2a9c3540e573c9adc2cf685169776f0c74b42fccbf139d5",
+      "dependencies": [
+        "libabsl_crc_internal.so",
+        "libc.so",
+        "libc++_shared.so",
+        "libdl.so"
+      ]
+    },
+    {
+      "file": "libabsl_exponential_biased.so",
+      "original": "libabsl_exponential_biased.so",
+      "sha256": "1b013367516384db1560de449d306c952a2626b523828317195be1dd363a7600",
+      "dependencies": [
+        "libm.so",
+        "libc.so"
+      ]
+    },
+    {
+      "file": "libabsl_crc_internal.so",
+      "original": "libabsl_crc_internal.so",
+      "sha256": "7c1b815da082dd553b60fd926d0e027781bd4929f9126eafb05794cd7c45094c",
+      "dependencies": [
+        "libc.so",
+        "libc++_shared.so",
+        "libdl.so"
+      ]
+    }
+  ],
+  "provenance": "Official Termux repository package index SHA256, Android NDK / AOSP; executable remains unprivileged. Native run requires Android arm64."
+}

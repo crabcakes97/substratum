@@ -71,9 +71,22 @@ public class ThemeAdapter extends RecyclerView.Adapter<ThemeAdapter.ViewHolder> 
         final SharedPreferences prefs = Substratum.getPreferences();
 
         viewHolderBinding.themeCard.setOnClickListener(
-                v -> Theming.launchTheme(this.context, themeItem.getThemePackage()));
+                v -> {
+                    if(Build.VERSION.SDK_INT>=31){
+                        Intent i=new Intent(v.getContext(),projekt.substratum.activities.modernoms.ModernThemeActivity.class);
+                        i.putExtra("theme_package",themeItem.getThemePackage());i.putExtra("theme_name",themeItem.getThemeName());
+                        v.getContext().startActivity(i);
+                    } else Theming.launchTheme(this.context, themeItem.getThemePackage());
+                });
 
         viewHolderBinding.themeCard.setOnLongClickListener(view -> {
+            if(Build.VERSION.SDK_INT>=31){
+                new android.app.AlertDialog.Builder(view.getContext()).setTitle(themeItem.getThemeName())
+                    .setMessage(themeItem.getThemeAuthor()+"\n"+themeItem.getThemePackage())
+                    .setPositiveButton("App info",(d,w)->view.getContext().startActivity(new Intent(
+                       android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+themeItem.getThemePackage()))))
+                    .setNegativeButton(android.R.string.cancel,null).show();return true;
+            }
             // Vibrate the device alerting the user they are about to do something dangerous!
             Vibrator v = (Vibrator) this.context.getSystemService(Context.VIBRATOR_SERVICE);
             if (v != null) {

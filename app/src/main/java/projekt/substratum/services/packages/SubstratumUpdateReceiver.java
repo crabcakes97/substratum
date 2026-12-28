@@ -28,6 +28,7 @@ import static projekt.substratum.common.systems.ProfileManager.SCHEDULED_PROFILE
 public class SubstratumUpdateReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
+        if (android.os.Build.VERSION.SDK_INT >= 31) return;
         if ((intent.getAction() != null) &&
                 !intent.getAction().equals(Intent.ACTION_MY_PACKAGE_REPLACED)) return;
         SharedPreferences prefs = Substratum.getPreferences();

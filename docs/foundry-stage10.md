@@ -1,0 +1,11 @@
+# Overlay Foundry 1027 QA
+
+1026 physical Moto Android 16 recordings verified native AAPT2 compilation, AndroidKeyStore signatures, native package install/update and generated OMS state: blue #4C9DFF; disable gray #777777; pink #FF77B7; green #42C878. That is real native RRO functionality for this public test resource.
+
+1027 moves the workflow into original Material Sheet FAB circles and selected target cards. The fixture card offers exact colors from a spinner. Compile & apply uses one explicit confirmation, then normal root-backed Android PackageManager installation (pm install -r --user … --pkg … -S … -) of only the exact compiler-generated resource APK. Package name, target, overlayable group, category, version, resource-only manifest, v2 signer, local AndroidKeyStore signer, bytes and journal are all verified. Actual OMS targeted list and dump fields remain required, and Android is still responsible for policy. No unrelated package or old fixture is silently changed. Compile & install leaves a new package disabled and preserves existing state. Native rollback recompiles prior approved resources at a higher version and restores state; no forced downgrade. Failure of a newly generated exact signed package removes only that package, and an uncertain result is clearly reported.
+
+The new QA package is separate (projekt.substratum.cronchqa.stage10) because the ephemeral prior QA signing key was lost when the build host reset. The old stage9 app and AndroidKeyStore records stay installed; disable its old generated/fixture overlay when switching to the new QA. New generated package IDs have org.cronch.foundry.o prefix and are stable for the same theme/target within this app.
+
+Original Projekt Substratum contributors and licenses are retained; CRONCH Labs / crabcakes97. New adaptive, color-vector and monochrome launcher icon is original artwork. Settings app-theme summary is formatted with the currently selected preference, and original light/system/dark bottom sheet preserved.
+
+The 1027 compile/install/apply transaction is a new device-test target. Host tests verify native manifest syntax, PackageManager command boundaries, exact OMS evidence, and resource map compilation; no claim that this new transaction already ran on a physical device.

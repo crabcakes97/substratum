@@ -4,7 +4,6 @@
  *
  * SPDX-License-Identifier: GPL-3.0-Or-Later
  */
-import DependencyStore as deps
 
 import java.io.FileInputStream
 import java.io.IOException
@@ -25,17 +24,24 @@ fun gitHash(): String {
 }
 
 android {
-    compileSdkVersion(28)
-    dataBinding.isEnabled = true
+    namespace = "projekt.substratum"
+    compileSdk = 35
+    sourceSets.getByName("main").manifest.srcFile(rootProject.file("qa/modernoms/FullAppManifest.xml"))
+    buildFeatures {
+        dataBinding = true
+        aidl = true
+        buildConfig = true
+    }
     defaultConfig {
         applicationId = "projekt.substratum"
-        minSdkVersion(26)
-        targetSdkVersion(28)
-        versionCode = 1022
-        versionName = "one thousand twenty two"
-        buildConfigField("java.util.Date", "buildTime", "new java.util.Date(${System.currentTimeMillis()}L)")
+        minSdk = 31
+        // Read-only modern QA preview; original manifest retained for reference.
+        targetSdk = 35
+        versionCode = 1027
+        versionName = "1027"
+        buildConfigField("java.util.Date", "buildTime", "new java.util.Date(${(System.getenv("SOURCE_DATE_EPOCH")?.toLongOrNull() ?: 0L) * 1000L}L)")
         buildConfigField("String", "GIT_HASH", "\"${gitHash()}\"")
-        setProperty("archivesBaseName", "substratum_${gitHash()}")
+
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_1_8
@@ -56,41 +62,44 @@ android {
         buildTypes.getByName("release").signingConfig = signingConfigs.getByName("release")
     }
     buildTypes {
+        getByName("debug") {
+            applicationIdSuffix = ".cronchqa.stage10"
+            versionNameSuffix = "-foundry"
+        }
         getByName("release") {
             isMinifyEnabled = false
             // proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
-    lintOptions {
-        isAbortOnError = true
-        disable("MissingTranslation")
+    lint {
+        abortOnError = true
+        disable += "MissingTranslation"
     }
-    packagingOptions {
-        exclude("META-INF/*.kotlin_module")
-    }
+    packaging { resources.excludes.add("META-INF/*.kotlin_module"); jniLibs.useLegacyPackaging = true; jniLibs.keepDebugSymbols.add("**/*.so") }
 }
 
 dependencies {
     implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.jar"))))
-    annotationProcessor(deps.ThirdParty.glideCompiler)
-    implementation(deps.AndroidX.appcompat)
-    implementation(deps.AndroidX.cardview)
-    implementation(deps.AndroidX.databindingRuntime)
-    implementation(deps.AndroidX.palette)
-    implementation(deps.ThirdParty.coac)
-    implementation(deps.ThirdParty.commonsio)
-    implementation(deps.AndroidX.apksig)
-    implementation(deps.ThirdParty.glide)
-    implementation(deps.ThirdParty.floatingview)
-    implementation(deps.Material.material)
-    implementation(deps.ThirdParty.sheetfab)
-    implementation(deps.ThirdParty.svgview)
-    implementation(deps.ThirdParty.aboutlibraries) {
+    annotationProcessor("com.github.bumptech.glide:compiler:4.16.0")
+    implementation("androidx.appcompat:appcompat:1.1.0")
+    implementation("androidx.cardview:cardview:1.0.0")
+    implementation("androidx.palette:palette:1.0.0")
+    implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
+    implementation(platform("org.jetbrains.kotlin:kotlin-bom:1.8.10"))
+    implementation("cat.ereza:customactivityoncrash:2.2.0")
+    implementation("commons-io:commons-io:2.15.1")
+    implementation("com.android.tools.build:apksig:8.7.3")
+    implementation("com.github.bumptech.glide:glide:4.16.0")
+    implementation("com.github.recruit-lifestyle:FloatingView:2.4.4")
+    implementation("com.google.android.material:material:1.1.0")
+    implementation("com.gordonwong:material-sheet-fab:1.2.1")
+    implementation("com.jaredrummler:animated-svg-view:1.0.6")
+    implementation("com.mikepenz:aboutlibraries:7.0.0@aar") {
         isTransitive = true
     }
-    implementation(deps.ThirdParty.welcome)
-    implementation(deps.ThirdParty.imagecropper)
-    implementation(deps.ThirdParty.gesturerecycler)
-    implementation(deps.ThirdParty.expandablelayout)
-    implementation(deps.ThirdParty.ztzip)
+    implementation(project(":welcome-legacy"))
+    implementation(project(":cropper-legacy"))
+    implementation("com.github.thesurix:gesture-recycler:1.8.0")
+    implementation("com.github.cachapa:ExpandableLayout:2.9.2")
+    implementation("org.zeroturnaround:zt-zip:1.13")
 }

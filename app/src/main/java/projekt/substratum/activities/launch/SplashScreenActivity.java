@@ -56,6 +56,7 @@ public class SplashScreenActivity extends Activity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (projekt.substratum.activities.modernoms.OmsDiagnosticsActivity.redirect(this)) return;
 
         SplashscreenActivityBinding binding =
                 DataBindingUtil.setContentView(this, R.layout.splashscreen_activity);

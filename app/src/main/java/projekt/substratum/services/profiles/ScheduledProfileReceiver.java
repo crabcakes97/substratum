@@ -35,6 +35,7 @@ public class ScheduledProfileReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
+        if (android.os.Build.VERSION.SDK_INT >= 31) return;
         SharedPreferences prefs =
                 context.getSharedPreferences("substratum_state", Context.MODE_PRIVATE);
         String extra = intent.getStringExtra(SCHEDULED_PROFILE_TYPE_EXTRA);

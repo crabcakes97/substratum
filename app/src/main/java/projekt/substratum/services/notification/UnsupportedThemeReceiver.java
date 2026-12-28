@@ -19,6 +19,7 @@ public class UnsupportedThemeReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
+        if (android.os.Build.VERSION.SDK_INT >= 31) return;
         String packageToUninstall = intent.getStringExtra("package_to_uninstall");
         int notificationToKill = intent.getIntExtra("notification_to_close", 0);
         if (packageToUninstall != null && packageToUninstall.length() > 0) {

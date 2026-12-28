@@ -352,74 +352,12 @@ public class ThemeManager {
                                              int overlayState,
                                              int secondaryState) {
         Set<String> list = new HashSet<>();
+        if (Build.VERSION.SDK_INT >= 31) return new ArrayList<>();
         try {
-            // Throw certain exceptions intentionally when unsupported device found
-            boolean substratumService = checkSubstratumService(context);
-            boolean themeInterfacer = checkThemeInterfacer(context);
-            if (!substratumService && !themeInterfacer) {
-                throw new Exception();
-            }
-            // Now let's assume everything that gets through will now be only in OMS ROMs
-            Map<String, List<OverlayInfo>> allOverlays = null;
-            if (substratumService) {
-                // For direct calls with the Substratum service
-                allOverlays = SubstratumService.getAllOverlays();
-            } else {
-                // The ol' way
-                try {
-                    allOverlays = OM.get().getAllOverlays(Process.myUid() / 100000);
-                } catch (Exception e) {
-                    // Ummmmmmmmmm
-                }
-            }
-            if (allOverlays != null) {
-                switch (secondaryState) {
-                    case EXPORT_RETURN_ALL_OVERLAYS:
-                        for (Map.Entry<String, List<OverlayInfo>> stringListEntry :
-                                allOverlays.entrySet()) {
-                            for (OverlayInfo oi : stringListEntry.getValue()) {
-                                if (oi.isEnabled()) {
-                                    list.add(oi.packageName);
-                                }
-                            }
-                        }
-                        break;
-                    case EXPORT_RETURN_MULTIPLE_TARGETS_ENABLED:
-                        for (Map.Entry<String, List<OverlayInfo>>
-                                stringListEntry : allOverlays.entrySet()) {
-                            List<OverlayInfo> targetOverlays = stringListEntry.getValue();
-                            int targetOverlaysSize = targetOverlays.size();
-                            int count = 0;
-                            for (OverlayInfo oi : targetOverlays) {
-                                if (oi.isEnabled()) count++;
-                            }
-                            if ((targetOverlaysSize > 1) && (count > 1))
-                                list.add(stringListEntry.getKey());
-                        }
-                        break;
-                    case EXPORT_RETURN_DEFAULT:
-                        for (Map.Entry<String, List<OverlayInfo>>
-                                stringListEntry : allOverlays.entrySet()) {
-                            for (OverlayInfo oi : stringListEntry.getValue()) {
-                                if ((overlayState == STATE_ENABLED) && oi.isEnabled()) {
-                                    list.add(oi.packageName);
-                                } else if ((overlayState == STATE_DISABLED) && !oi.isEnabled()) {
-                                    list.add(oi.packageName);
-                                } else if (overlayState == STATE_MISSING_TARGET) {
-                                    if (oi.state == STATE_MISSING_TARGET) {
-                                        list.add(oi.packageName);
-                                    }
-                                } else if (overlayState == STATE_LIST_ALL_OVERLAYS) {
-                                    list.add(oi.packageName);
-                                }
-                            }
-                        }
-                        break;
-                }
-            } else {
-                Log.e("ThemeManager",
-                        "Could not queue all overlays from the Overlay Manager Service...");
-            }
+            // Legacy hidden OverlayInfo fields are unavailable in SDK 35. Never
+            // reintroduce hidden-API reflection or privileged service workarounds.
+            // The modern QA activity uses a separate bounded read-only native probe.
+            throw new UnsupportedOperationException("Legacy direct OMS API is not available in this compile candidate");
         } catch (Exception e) {
             // At this point, we probably ran into a legacy command or stock OMS
             if (!isNewSamsungDeviceAndromeda(context) &&

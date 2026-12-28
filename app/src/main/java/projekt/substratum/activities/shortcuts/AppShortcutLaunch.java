@@ -21,6 +21,7 @@ public class AppShortcutLaunch extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (projekt.substratum.activities.modernoms.OmsDiagnosticsActivity.redirect(this)) return;
         Theming.launchTheme(
                 Substratum.getInstance(),
                 getIntent().getStringExtra(THEME_PID)

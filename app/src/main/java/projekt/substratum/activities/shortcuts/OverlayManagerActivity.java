@@ -20,6 +20,7 @@ public class OverlayManagerActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (projekt.substratum.activities.modernoms.OmsDiagnosticsActivity.redirect(this)) return;
         startActivity(
                 References.createLauncherIcon(Substratum.getInstance(),
                         null,

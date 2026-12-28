@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- CRONCH Labs / crabcakes97; original Projekt Substratum contributors. GPL-3.0-or-later. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+          xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission tools:node="removeAll"/>
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <queries><intent><action android:name="projekt.substratum.THEME"/></intent>
+      <intent><action android:name="android.intent.action.VIEW"/><data android:mimeType="application/vnd.android.package-archive"/></intent></queries>
+    <uses-permission-sdk-23 tools:node="removeAll"/>
+    <application tools:replace="android:allowBackup" android:allowBackup="false" android:label="CRONCH Substratum QA 6" android:icon="@mipmap/main_launcher" android:roundIcon="@mipmap/main_launcher_round"
+        android:theme="@style/AppTheme" android:usesCleartextTraffic="false">
+        <activity android:name="projekt.substratum.activities.modernoms.OmsFullPreviewActivity"
+                  android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity>
+    </application>
+</manifest>

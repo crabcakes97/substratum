@@ -1,0 +1,9 @@
+<!-- CRONCH Labs / crabcakes97 — independently drawn QA icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#251A36" android:pathData="M4,4 L44,4 L44,44 L4,44 Z"/>
+    <path android:fillColor="#CE83DB" android:pathData="M9,30 L24,20 L39,30 L24,40 Z"/>
+    <path android:fillColor="#9A70DF" android:pathData="M9,24 L24,14 L39,24 L24,34 Z"/>
+    <path android:fillColor="#F4CB95" android:pathData="M9,18 L24,8 L39,18 L24,28 Z"/>
+    <path android:fillColor="#251A36" android:pathData="M22,13 L27,13 L30,18 L27,22 L22,22 L19,18 Z"/>
+</vector>

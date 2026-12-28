@@ -22,6 +22,7 @@ public class LauncherActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (projekt.substratum.activities.modernoms.OmsDiagnosticsActivity.redirect(this)) return;
 
         Intent intent = new Intent(this, SplashScreenActivity.class);
         intent.putExtra("first_run", Substratum.getPreferences().getBoolean("first_run", true));

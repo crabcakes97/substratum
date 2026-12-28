@@ -1,0 +1,1 @@
+ArthurHub/Android-Image-Cropper tag 2.8.0, commit 77b8f0326dc7ac208866275dcb596c4a980db6ad. The original library src directory and license are retained unmodified; Gradle library packaging is migrated locally to Android Gradle Plugin 8.7.3. Upstream https://github.com/ArthurHub/Android-Image-Cropper

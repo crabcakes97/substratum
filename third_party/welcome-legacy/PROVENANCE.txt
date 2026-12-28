@@ -1,0 +1,1 @@
+stephentuso/welcome-android v1.4.1 (commit 3ee2d59173a64bf88163d5bdb68191b3bc049724), https://github.com/stephentuso/welcome-android. Library source retained, with direct AndroidX import/XML class-name migration, namespace-based manifest and AGP 8.7.3 packaging. Original Apache License 2.0 retained.

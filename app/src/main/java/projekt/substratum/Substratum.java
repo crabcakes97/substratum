@@ -206,7 +206,7 @@ public class Substratum extends Application {
         substratum = this;
 
         preferences = PreferenceManager.getDefaultSharedPreferences(getApplicationContext());
-        String selectedTheme = preferences.getString(APP_THEME, DEFAULT_THEME);
+        String selectedTheme = preferences.getString(APP_THEME, AUTO_THEME);
         if (!getApplicationContext().getResources().getBoolean(R.bool.forceAppDarkTheme)) {
             switch (selectedTheme) {
                 case AUTO_THEME:
@@ -226,6 +226,9 @@ public class Substratum extends Application {
             AppCompatDelegate.setDefaultNightMode(MODE_NIGHT_YES);
             preferences.edit().putString("app_theme", DARK_THEME).apply();
         }
+        // Modern devices use the isolated diagnostic path until the legacy
+        // native backend has been safely migrated. No automatic root/binder work.
+        if (Build.VERSION.SDK_INT >= 31) return;
         // Dynamically check which theme engine is running at the moment
         if (isAndromedaDevice(this.getApplicationContext())) {
             boolean startBinderService = this.startBinderService(AndromedaBinderService.class);

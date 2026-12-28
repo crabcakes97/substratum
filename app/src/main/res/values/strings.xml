@@ -6,7 +6,7 @@
   -->
 
 <resources>
-    <string name="app_name" translatable="false">substratum</string>
+    <string name="app_name" translatable="false">Overlay Foundry</string>
     <string name="legacy_app_name" translatable="false">substratum legacy</string>
     <string name="samsung_app_name" translatable="false">sungstratum</string>
     <string name="samsung_oreo_app_name" translatable="false">sungstromeda</string>

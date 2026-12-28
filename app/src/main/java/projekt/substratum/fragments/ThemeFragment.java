@@ -186,7 +186,11 @@ public class ThemeFragment extends Fragment {
 
         // Conclude
         themeFragment.swipeRefreshLayout.setRefreshing(false);
-        themeFragment.swipeRefreshLayout.setEnabled(false);
+        themeFragment.swipeRefreshLayout.setEnabled(android.os.Build.VERSION.SDK_INT>=31);
+        if(activity instanceof MainActivity) {
+            ((MainActivity)activity).actionbarContent.setVisibility(View.VISIBLE);
+            ((MainActivity)activity).actionbarContent.setText(themeItems==null?"Themes":themeItems.size()+" installed themes");
+        }
     }
 
     @Override
@@ -235,6 +239,12 @@ public class ThemeFragment extends Fragment {
     public void onCreateOptionsMenu(Menu menu, MenuInflater inflater) {
         menu.clear();
         inflater.inflate(R.menu.themes_list_menu, menu);
+        if(android.os.Build.VERSION.SDK_INT>=31){
+            for(int id:new int[]{R.id.rescue,R.id.showcase,R.id.per_app,R.id.reboot_device,R.id.soft_reboot})
+                menu.findItem(id).setVisible(false);
+            menu.add("Install theme APK").setOnMenuItemClickListener(i->{((MainActivity)requireActivity()).chooseApk();return true;});
+            menu.add("CRONCH Purple fixture").setOnMenuItemClickListener(i->{projekt.substratum.activities.modernoms.FixtureActions.themeDialog(requireActivity());return true;});
+        }
         boolean isOMS = Systems.checkOMS(context);
         if (isOMS || isSamsungDevice(context)) {
             menu.findItem(R.id.reboot_device).setVisible(false);
@@ -349,6 +359,7 @@ public class ThemeFragment extends Fragment {
                 substratumPackages = Packages.getSubstratumPackages(
                         themeFragment.context,
                         MainActivity.userInput);
+                if(substratumPackages==null)substratumPackages=new HashMap<>();
                 Map<String, String[]> map = new TreeMap<>(substratumPackages);
                 themeItems = prepareData(
                         map,

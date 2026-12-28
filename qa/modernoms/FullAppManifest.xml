@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- CRONCH Labs / crabcakes97; original Projekt Substratum contributors. GPL-3.0-or-later. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+          xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission tools:node="removeAll"/>
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <uses-permission android:name="android.permission.VIBRATE"/>
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>
+    <queries>
+      <package android:name="org.cronch.fixtures.colorpreview"/>
+      <package android:name="org.cronch.fixtures.purpletheme"/>
+      <package android:name="org.cronch.fixtures.purpletheme.overlay"/><intent><action android:name="projekt.substratum.THEME"/></intent>
+      <intent><action android:name="android.intent.action.VIEW"/><data android:mimeType="application/vnd.android.package-archive"/></intent></queries>
+    <uses-permission-sdk-23 tools:node="removeAll"/>
+    <application android:name="projekt.substratum.Substratum" tools:replace="android:allowBackup" android:allowBackup="false" android:label="Overlay Foundry • QA 1027" android:icon="@mipmap/foundry_launcher" android:roundIcon="@mipmap/foundry_launcher_round"
+        android:theme="@style/AppTheme" android:usesCleartextTraffic="false">
+        <activity android:name="projekt.substratum.MainActivity"
+                  android:exported="true">
+            <intent-filter><action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+        </activity>
+    <activity android:name="projekt.substratum.activities.modernoms.OmsDiagnosticsActivity" android:exported="false"/>
+        <activity android:name="projekt.substratum.activities.modernoms.ModernThemeActivity" android:exported="false"/>
+        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.fixturefiles"
+            android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/cronch_fixture_paths"/>
+        </provider>
+    </application>
+</manifest>
