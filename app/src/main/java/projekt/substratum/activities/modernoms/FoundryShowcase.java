@@ -87,8 +87,8 @@ public final class FoundryShowcase {
                 TextView gesture=text(host,"",14,true);GradientDrawable pill=new GradientDrawable();pill.setColor(host.getColor(R.color.foundry_on_surface));pill.setCornerRadius(dp(host,16));gesture.setBackground(pill);gesture.setContentDescription("Simulated gesture navigation pill");nav.addView(gesture,new LinearLayout.LayoutParams(dp(host,98),dp(host,5)));
                 navStatus.setText("Simulated gesture navigation");
             }else{
-                String[] icons={"‹","○","▢"}, names={"Back","Home","Recents"};
-                for(int i=0;i<icons.length;i++){final String name=names[i];MaterialButton key=button(host,icons[i]);key.setTextSize(22);key.setMinWidth(0);key.setContentDescription("Preview "+name);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(host,50),1);lp.setMargins(dp(host,3),0,dp(host,3),0);nav.addView(key,lp);key.setOnClickListener(v->navStatus.setText("Simulated "+name+" pressed"));}
+                String[] icons={"‹","○","▢"}, navNames={"Back","Home","Recents"};
+                for(int i=0;i<icons.length;i++){final String name=navNames[i];MaterialButton key=button(host,icons[i]);key.setTextSize(22);key.setMinWidth(0);key.setContentDescription("Preview "+name);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(host,50),1);lp.setMargins(dp(host,3),0,dp(host,3),0);nav.addView(key,lp);key.setOnClickListener(v->navStatus.setText("Simulated "+name+" pressed"));}
                 navStatus.setText("Simulated 3-button navigation");
             }
         };
