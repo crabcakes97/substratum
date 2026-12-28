@@ -1,3 +1,5 @@
+![CRONCH Labs](https://github.com/crabcakes97/CRONCH-Labs/blob/main/assets/cronch-labs.png?raw=true)
+
 # Overlay Foundry by CRONCH Labs 🐔
 
 A modernization of **Projekt Substratum**, preserving its original application design, source history and developer credits. CRONCH Labs / crabcakes97. Original and modified Substratum code is GPL-3.0-or-later; see LICENSE.txt and individual third-party licenses.
