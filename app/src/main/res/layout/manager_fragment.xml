@@ -55,6 +55,28 @@
                     android:layout_alignParentEnd="true"
                     android:layout_marginTop="6dp" />
 
+                <LinearLayout
+                    android:id="@+id/foundry_manager_bulk"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_below="@id/toggle_all_overlays_text"
+                    android:orientation="horizontal"
+                    android:visibility="gone">
+                    <Button
+                        android:id="@+id/foundry_manager_select"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="2"
+                        android:text="Select all eligible themes"
+                        android:textAllCaps="false" />
+                    <Button
+                        android:id="@+id/foundry_manager_clear"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Clear all"
+                        android:textAllCaps="false" />
+                </LinearLayout>
             </RelativeLayout>
 
             <RelativeLayout

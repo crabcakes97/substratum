@@ -154,6 +154,12 @@ The official [Shizuku API](https://github.com/RikkaApps/Shizuku-API) explains th
 
 Future work should verify the 1031 integration on physical devices, including connection lifecycle, rootless capability reporting, multi-target outcomes and exact restoration. A capability probe should not become an automatic attempt to change stock overlays. We cover broader devices and additional policy types only after controlled test evidence exists.
 
+## 8. Owner-reported Xiaomi Android 17 / HyperOS test, 28 December 2026
+
+The owner installed the signed Foundry 1031 QA build on a Xiaomi 15 Pro running a reported Android 17 HyperOS build. The app opened, detected native overlays and displayed the showcase. In the controlled Color Preview target the Rose (pink) preset changed the displayed color while root was available. The owner then reported a successful disable through Shizuku after denying Foundry's own root access. Shizuku had previously been started as root; a subsequent wireless debugging session was discussed, but the service's actual UID 2000 was not explicitly recorded at the successful state change. This is promising evidence for Shizuku-backed operation, not an independently verified pure-ADB-shell result. The three-case Signature Lab on Xiaomi is pending.
+
+The owner also noticed that several system-overlay checkboxes were displayed even when the exact native dump rejected the item as immutable. This exposed an inventory-versus-control UI inconsistency, not proof of a system resource policy failure. Foundry 1032 prechecks the exact mutable entry before showing selection controls; unknown or unverified entries remain read-only, and the native backend checks again at execution. Bulk selection is limited to confirmed eligible visible theme overlays; system/OEM entries are never implicitly included. The original-state journal and explicit scope confirmation remain intact. The showcase now exposes the verified Color Preview target's actual compile/apply, enable and disable actions alongside clearly simulated system-widget previews. These 1032 changes are source/host-check work until built and device-tested.
+
 ## References and credit
 
 - Android Open Source Project: [Runtime resource overlays](https://source.android.com/docs/core/runtime/rros) — overlay declaration, authorization, configuration, per-user state and idmap.
