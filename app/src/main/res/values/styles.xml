@@ -73,6 +73,24 @@
         <item name="colorAccent">@color/colorAccent</item>
     </style>
 
+    <!-- Explicit rounded, palette-aware overflow theme, without changing menu actions. -->
+    <style name="FoundryPopupTheme" parent="ThemeOverlay.AppCompat">
+        <item name="android:textColorPrimary">@color/foundry_on_surface</item>
+        <item name="android:textColorSecondary">@color/foundry_on_variant</item>
+        <item name="colorControlHighlight">@color/colorRipple</item>
+        <item name="android:listPreferredItemHeightSmall">48dp</item>
+        <item name="popupMenuStyle">@style/FoundryPopupMenu</item>
+        <item name="actionOverflowMenuStyle">@style/FoundryOverflowMenu</item>
+    </style>
+    <style name="FoundryPopupMenu" parent="Widget.AppCompat.PopupMenu">
+        <item name="android:popupBackground">@drawable/foundry_popup_bg</item>
+        <item name="android:popupElevation">8dp</item>
+    </style>
+    <style name="FoundryOverflowMenu" parent="Widget.AppCompat.PopupMenu.Overflow">
+        <item name="android:popupBackground">@drawable/foundry_popup_bg</item>
+        <item name="android:popupElevation">8dp</item>
+    </style>
+
     <style name="CollapsedAppBar" parent="@style/TextAppearance.AppCompat.Widget.ActionBar.Title" />
 
     <style name="CustomWelcomeScreenTheme" parent="WelcomeScreenTheme">

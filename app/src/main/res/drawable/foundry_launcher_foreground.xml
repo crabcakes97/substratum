@@ -1,23 +1,10 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <!-- Lower forged plate and shadow -->
-    <path android:fillColor="#0D0C14" android:pathData="M21,60L54,42L87,60L54,84Z"/>
-    <path android:fillColor="#422568" android:pathData="M25,59L54,43L83,59V65L54,82L25,65Z"/>
-    <path android:fillColor="#794DB0" android:pathData="M25,59L54,43L83,59L54,77Z"/>
-    <path android:fillColor="#A575DD" android:pathData="M25,59L54,43L83,59L80,61L54,47L28,61Z"/>
-    <path android:fillColor="#2F214A" android:pathData="M25,59L54,77V82L25,65ZM54,77L83,59V65L54,82Z"/>
-    <!-- Mid plate casting a purple edge -->
-    <path android:fillColor="#51317A" android:pathData="M25,48L54,31L83,48V55L54,72L25,55Z"/>
-    <path android:fillColor="#9764D2" android:pathData="M25,48L54,31L83,48L54,65Z"/>
-    <path android:fillColor="#684395" android:pathData="M25,48L54,65V72L25,55Z"/>
-    <path android:fillColor="#352549" android:pathData="M54,65L83,48V55L54,72Z"/>
-    <!-- Top faceted layer -->
-    <path android:fillColor="#C29AFF" android:pathData="M25,40L54,23L83,40L54,57Z"/>
-    <path android:fillColor="#8D5AC5" android:pathData="M25,40L54,57V63L25,46Z"/>
-    <path android:fillColor="#57367F" android:pathData="M54,57L83,40V46L54,63Z"/>
-    <path android:fillColor="#DFCBFF" android:pathData="M25,40L54,23L83,40L80,42L54,27L28,42Z"/>
-    <path android:fillColor="#A171DA" android:pathData="M31,42L54,29L77,42L54,55Z"/>
-    <!-- Molten amber ember and inset chevron: original Foundry mark -->
-    <path android:fillColor="#7E4C32" android:pathData="M46,42L54,34L62,39L69,35L73,39L65,46L57,43L53,48L46,45Z"/>
-    <path android:fillColor="#FFB65A" android:pathData="M47,41L54,35L62,40L69,36L71,39L64,45L57,42L53,47L47,44Z"/>
-    <path android:fillColor="#FFF0B8" android:pathData="M47,41L54,35L55,37L49,42ZM67,37L69,36L71,39L69,40Z"/>
+    <!-- Original workshop stack and bright chicken head; center-safe adaptive art. -->
+    <path android:fillColor="#7654AE" android:pathData="M24,68L54,51L84,68L54,87Z"/>
+    <path android:fillColor="#A98DE9" android:pathData="M24,58L54,41L84,58L54,77Z"/>
+    <path android:fillColor="#D9C6FF" android:pathData="M24,48L54,31L84,48L54,67Z"/>
+    <path android:fillColor="#F55C5C" android:pathData="M44,34Q40,25 46,22Q51,21 53,28Q53,20 59,22Q65,24 62,34Z"/>
+    <path android:fillColor="#FFF2DE" android:pathData="M38,46Q38,33 51,31Q66,29 71,43L80,47L71,51Q69,60 56,62Q43,61 38,54Z"/>
+    <path android:fillColor="#FFBA46" android:pathData="M70,42L80,47L70,52Z"/>
+    <path android:fillColor="#252235" android:pathData="M61,39A2.8,2.8 0,1 1,60.99 39Z"/>
 </vector>

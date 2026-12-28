@@ -69,7 +69,8 @@
                 android:layout_height="?attr/actionBarSize"
                 android:theme="@style/AppTheme.AppBarOverlay"
                 app:layout_collapseMode="pin"
-                app:titleTextColor="#FFFFFF" />
+                app:titleTextColor="#FFFFFF"
+            app:popupTheme="@style/FoundryPopupTheme" />
         </com.google.android.material.appbar.CollapsingToolbarLayout>
         <com.google.android.material.tabs.TabLayout
             android:id="@+id/tabs"
@@ -95,7 +96,9 @@
         android:layout_marginBottom="22dp"
         android:contentDescription="Open selected overlay actions"
         android:src="@drawable/floating_action_button_icon"
-        android:visibility="visible" />
+        android:visibility="visible"
+        app:fabSize="normal"
+        app:maxImageSize="24dp" />
 
     <com.gordonwong.materialsheetfab.DimOverlayFrameLayout
         android:id="@+id/overlay"

@@ -88,8 +88,8 @@ public class ThemeFragment extends Fragment {
             String[] colors=projekt.substratum.activities.modernoms.ThemeCompilerActions.COLOR_VALUES;
             boolean ready=projekt.substratum.activities.modernoms.FixtureActions.previewReady(context);
             String query=MainActivity.userInput==null?"":MainActivity.userInput.toLowerCase(java.util.Locale.ROOT).trim();
-            if(query.isEmpty()||"cronch labs showcase material you poultry".contains(query)){
-                ThemeItem showcase=new ThemeItem();showcase.setThemeName("CRONCH Labs Showcase");
+            if(query.isEmpty()||"🐔 cronch labs showcase material you poultry".contains(query)){
+                ThemeItem showcase=new ThemeItem();showcase.setThemeName("🐔 CRONCH Labs Showcase");
                 showcase.setThemeAuthor("Live controls • real CRONCH overlay");showcase.setThemePackage(context.getPackageName());
                 showcase.setShowcase(true);showcase.setThemeDrawable(context.getDrawable(R.drawable.foundry_showcase_art));showcase.setContext(context);themes.add(showcase);
             }

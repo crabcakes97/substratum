@@ -88,6 +88,7 @@ public final class FoundryShowcase {
         open.setOnClickListener(v->ThemeCompilerActions.openPreview(host,FixtureActions.TARGET));
         MaterialButton refresh=button(host,"Refresh target status / readback");refresh.setOnClickListener(v->refreshActual.run());realPanel.addView(refresh);
         refreshActual.run();content.addView(live,new LinearLayout.LayoutParams(-1,-2));
+        MaterialButton palettes=button(host,"🐔 CRONCH Palette Lab • Material You");palettes.setOnClickListener(v->FoundryPaletteEditor.show(host));content.addView(palettes);
         LinearLayout swatches=new LinearLayout(host);String[] names={"Primary","Secondary","Tertiary"};
         int[] colors={R.color.foundry_primary,R.color.foundry_secondary,R.color.foundry_tertiary};
         for(int i=0;i<colors.length;i++){int fill=host.getColor(colors[i]);TextView swatch=text(host,names[i]+"\n"+String.format(java.util.Locale.ROOT,"#%06X",fill&0xffffff),12,true);swatch.setGravity(Gravity.CENTER);int ink=androidx.core.graphics.ColorUtils.calculateLuminance(fill)>0.35?Color.BLACK:Color.WHITE;swatch.setTextColor(ink);GradientDrawable bg=new GradientDrawable();bg.setColor(fill);bg.setCornerRadius(dp(host,12));swatch.setBackground(bg);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(host,64),1);lp.setMargins(dp(host,3),0,dp(host,3),0);swatches.addView(swatch,lp);}
@@ -135,6 +136,6 @@ public final class FoundryShowcase {
             "\nThe real actions above use the existing signed CRONCH preview target; simulated widgets do not change Android system settings.",13,false);backend.setPadding(0,dp(host,12),0,dp(host,12));content.addView(backend);
         android.app.Dialog[] dialog={null};
         MaterialButton inspect=button(host,"Inspect live OMS engine");inspect.setOnClickListener(v->{if(dialog[0]!=null)dialog[0].dismiss();host.startActivity(new android.content.Intent(host,OmsDiagnosticsActivity.class));});content.addView(inspect);
-        dialog[0]=new MaterialAlertDialogBuilder(host).setTitle("The Poultry Lab").setView(scroll).setPositiveButton(android.R.string.ok,null).show();
+        dialog[0]=new MaterialAlertDialogBuilder(host).setTitle("🐔 CRONCH Labs Showcase").setView(scroll).setPositiveButton(android.R.string.ok,null).show();
     }
 }

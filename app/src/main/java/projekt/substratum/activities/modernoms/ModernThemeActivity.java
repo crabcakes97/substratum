@@ -44,6 +44,7 @@ public final class ModernThemeActivity extends AppCompatActivity {
     private static final String[] PRESETS={"CRONCH Purple","CRONCH Blue","CRONCH Rose","CRONCH Green","CRONCH Amber"};
     private static final int[] SWATCHES={0xFFC59BFF,0xFF4C9DFF,0xFFFF77B7,0xFF42C878,0xFFFFC04C};
     private static final int[] PRESET_ART={R.drawable.foundry_palette_purple,R.drawable.foundry_palette_blue,R.drawable.foundry_palette_rose,R.drawable.foundry_palette_green,R.drawable.foundry_palette_amber};
+    @Override protected void attachBaseContext(android.content.Context base){super.attachBaseContext(FoundryLocalAppearance.wrap(base));}
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
         theme=getIntent().getStringExtra("theme_package");String name=getIntent().getStringExtra("theme_name");
@@ -85,7 +86,7 @@ public final class ModernThemeActivity extends AppCompatActivity {
         com.gordonwong.materialsheetfab.DimOverlayFrameLayout dim=findViewById(R.id.overlay);androidx.cardview.widget.CardView sheet=findViewById(R.id.fab_sheet);
         sheet.setCardBackgroundColor(palette.card);
         ((TextView)findViewById(R.id.foundry_sheet_title)).setTextColor(palette.foreground);
-        fab=findViewById(R.id.apply_fab);
+        fab=findViewById(R.id.apply_fab);fab.useStableVisibility();
         fab.setBackgroundTintList(ColorStateList.valueOf(palette.accent));
         fab.setImageTintList(ColorStateList.valueOf(contrastOn(palette.accent)));
         ViewPager pager=findViewById(R.id.viewpager);TabLayout tabs=findViewById(R.id.tabs);
@@ -132,7 +133,7 @@ public final class ModernThemeActivity extends AppCompatActivity {
         }
         updateHero();
         pager.addOnPageChangeListener(new ViewPager.SimpleOnPageChangeListener(){
-            @Override public void onPageSelected(int n){if(n==0&&!targets.isEmpty())fab.show();else if(actionSheet!=null){actionSheet.hideSheet();fab.hide();}}
+            @Override public void onPageSelected(int n){boolean present=n==0&&!targets.isEmpty();fab.setStableActionAvailable(present);if(present){if(actionSheet==null||!actionSheet.isSheetVisible())fab.show();}else if(actionSheet!=null){actionSheet.hideSheet();fab.hide();}}
         });
         pager.setAdapter(new PagerAdapter(){
             public int getCount(){return 2;}

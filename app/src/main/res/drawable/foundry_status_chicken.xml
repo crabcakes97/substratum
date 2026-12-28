@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Independent CRONCH chicken-head outline status symbol. GPL-3.0-or-later. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M8,8 Q5,7 5,4 Q8,2 10,5 Q11,1 14,3 Q16,4 15,7 Q19,9 19,13 L22,14.5 L19,16 Q18,21 12,21 Q4,21 4,14 Q4,10 8,8 Z M14.5,11 L14.7,11"
+        android:fillColor="#00000000" android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.7" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+</vector>

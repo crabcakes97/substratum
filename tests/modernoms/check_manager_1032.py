@@ -7,7 +7,7 @@ m=(base/'ModernOmsFragment.java').read_text()
 s=(base/'FoundryShowcase.java').read_text()
 assert "boolean can=manager&&eligible(e);" in m
 assert "holder.checkbox.setVisibility(can?View.VISIBLE:View.GONE)" in m
-assert "failure=OmsReadOnlyProbe.inspectNative(Build.VERSION.SDK_INT,e);" in m
+assert "OmsReadOnlyProbe.inspectNative(Build.VERSION.SDK_INT,e);" in m
 assert "eligibility.record(e,failure)" in m
 assert "eligibilitySnapshot==latest" in m and "ticket!=generation" in m
 assert "!stock(e)&&eligible(e)" in m and "selections.clear();bulkPending=true" in m

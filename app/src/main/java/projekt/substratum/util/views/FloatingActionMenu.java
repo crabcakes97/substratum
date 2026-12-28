@@ -23,6 +23,33 @@ import projekt.substratum.R;
 public class FloatingActionMenu extends FloatingActionButton implements AnimatedFab {
 
     private static final int FAB_ANIM_DURATION = 200;
+    // Modern screens update selection from asynchronous OMS results. Running a
+    // legacy ScaleAnimation and Material's property/icon scale animator together
+    // can leave an interrupted FAB at a tiny scale. Opt in before the first show.
+    private boolean stableMode;
+    private boolean stableActionAvailable=true;
+
+    public void useStableVisibility() {
+        stableMode=true;
+        applyStablePresence(getVisibility()==View.VISIBLE,0,0);
+    }
+
+    /** Preserve the sheet library's hide/show callbacks, but never resurrect a
+     * FAB after selection or backend validity was lost. */
+    public void setStableActionAvailable(boolean available) {
+        stableActionAvailable=available;
+        if(stableMode&&!available)applyStablePresence(false,0,0);
+    }
+
+    private void applyStablePresence(boolean visible,float translationX,float translationY) {
+        // One transform path only. No Material or legacy scale animator starts.
+        clearAnimation();
+        animate().cancel();
+        setScaleX(1f);setScaleY(1f);setAlpha(1f);
+        setTranslationX(visible?translationX:0f);
+        setTranslationY(visible?translationY:0f);
+        setVisibility(visible?View.VISIBLE:View.INVISIBLE);
+    }
 
     public FloatingActionMenu(Context context) {
         super(context);
@@ -44,6 +71,7 @@ public class FloatingActionMenu extends FloatingActionButton implements Animated
 
     @Override
     public void show(float translationX, float translationY) {
+        if(stableMode){applyStablePresence(stableActionAvailable,translationX,translationY);return;}
         // Set FAB's translation
         setTranslation(translationX, translationY);
 
@@ -74,6 +102,7 @@ public class FloatingActionMenu extends FloatingActionButton implements Animated
 
     @Override
     public void hide() {
+        if(stableMode){applyStablePresence(false,0,0);return;}
         // Only use scale animation if FAB is visible
         if (getVisibility() == View.VISIBLE) {
             // Pivots indicate where the animation begins from

@@ -130,6 +130,7 @@ public final class ModernOmsFragment extends Fragment {
             root.findViewById(R.id.foundry_manager_clear).setOnClickListener(v->{bulkPending=false;selections.clear();refreshSelection();});
             eligibilityWorker=new java.util.concurrent.ThreadPoolExecutor(2,2,0L,java.util.concurrent.TimeUnit.MILLISECONDS,new java.util.concurrent.LinkedBlockingQueue<>());
             managerFab=root.findViewById(R.id.apply_fab);
+            managerFab.useStableVisibility();managerFab.setStableActionAvailable(false);
             androidx.cardview.widget.CardView sheet=root.findViewById(R.id.fab_sheet);
             sheet.setRadius(24*getResources().getDisplayMetrics().density);
             managerFab.setImageTintList(android.content.res.ColorStateList.valueOf(requireContext().getColor(R.color.foundry_on_container)));
@@ -194,7 +195,7 @@ public final class ModernOmsFragment extends Fragment {
             ApplicationInfo a=context.getPackageManager().getApplicationInfo(e.packageName,0);
             if((a.flags&(ApplicationInfo.FLAG_SYSTEM|ApplicationInfo.FLAG_UPDATED_SYSTEM_APP))!=0)return "System / OEM • explicit selection";
         }catch(Exception ignored){}
-        return e.state==OmsInventory.State.UNKNOWN?"Native state unknown • control unavailable":"Native overlay";
+        return e.state==OmsInventory.State.UNKNOWN?"Native list --- • read-only":"Native overlay";
     }
     private boolean installedThemeOverlay(OmsInventory.Entry e){
         // Filter based on actual theme metadata, never package-name heuristics alone.
@@ -227,7 +228,7 @@ public final class ModernOmsFragment extends Fragment {
             title.setText(latest==null||!latest.listSucceeded?"Native OMS":"No installed theme overlays");
             desc.setText(latest==null?"Checking native OMS automatically. Use the menu to retry if root was denied.":!latest.listSucceeded?latest.status:"Native inventory: "+latest.inventory.size()+" overlays. Use the menu to view system overlays or install a theme APK.");
         }
-        if(manager){root.findViewById(R.id.toggle_zone).setVisibility(View.VISIBLE);((TextView)root.findViewById(R.id.toggle_all_overlays_text)).setText(scanning?"Checking backend…":hasVerifiedBackend()?rows.size()+" overlays • "+OmsReadOnlyProbe.backend():ShizukuBridge.status()+" • tap to refresh");}
+        if(manager){root.findViewById(R.id.toggle_zone).setVisibility(View.VISIBLE);((TextView)root.findViewById(R.id.toggle_all_overlays_text)).setText(scanning?"Checking backend…":rows.size()+" overlays");}
         if(manager){
             managerList=list;
             if(bulkPending&&!sameVisibleRows(managerRows,rows))bulkPending=false;
@@ -240,26 +241,33 @@ public final class ModernOmsFragment extends Fragment {
         }
         list.setLayoutManager(new LinearLayoutManager(requireContext()));
         list.setAdapter(new RecyclerView.Adapter<Row>(){
-            @NonNull @Override public Row onCreateViewHolder(@NonNull ViewGroup vg,int t){return new Row(LayoutInflater.from(vg.getContext()).inflate(R.layout.manager_item,vg,false));}
+            @NonNull @Override public Row onCreateViewHolder(@NonNull ViewGroup vg,int t){return new Row(LayoutInflater.from(vg.getContext()).inflate(R.layout.foundry_manager_item,vg,false));}
             @Override public int getItemCount(){return rows.size();}
             @Override public void onBindViewHolder(@NonNull Row holder,int n){
                 OmsInventory.Entry e=rows.get(n);
-                String title=e.identifier(),targetLabel=e.target;
+                String title=e.identifier(),targetLabel=e.target,variant="";
                 try{
                     ApplicationInfo info=requireContext().getPackageManager().getApplicationInfo(e.target,0);
                     targetLabel=requireContext().getPackageManager().getApplicationLabel(info).toString();
                     holder.icon.setImageDrawable(requireContext().getPackageManager().getApplicationIcon(info));
                 }catch(Exception ignored){holder.icon.setImageResource(R.drawable.default_overlay_icon);}
-                if(FixtureActions.OVERLAY.equals(e.packageName)&&FixtureActions.TARGET.equals(e.target))title="CRONCH Purple • original fixture";
+                if(FixtureActions.OVERLAY.equals(e.packageName)&&FixtureActions.TARGET.equals(e.target)){title="CRONCH Purple";variant="Original signed fixture";}
                 else if(FixtureActions.TARGET.equals(e.target)&&DeviceThemeCompiler.verifiedInstalled(requireContext(),e.packageName,e.target)){
                     try{DeviceThemeCompiler.InstalledRecord rec=DeviceThemeCompiler.installedRecord(requireContext(),e.packageName);
-                        String hex=rec==null?null:rec.values.get("color/preview_accent");title="CRONCH Color Preview"+(hex==null?"":" • "+hex);}catch(Exception ignored){}
+                        String hex=rec==null?null:rec.values.get("color/preview_accent");title="CRONCH Color Preview";variant=hex==null?"":hex;}catch(Exception ignored){}
                 }else if(FixtureActions.TARGET.equals(e.target)&&(e.packageName.startsWith("org.cronch.generated.o")||e.packageName.startsWith("org.cronch.foundry.o")))title="Earlier CRONCH preview overlay";
                 holder.name.setText(title);
                 if(manager)queueEligibility(e);
                 boolean can=manager&&eligible(e);
-                String status=manager?" • "+eligibilityLabel(e):"";
-                holder.desc.setText(targetLabel+" • "+e.state+"\n"+inspectionLabel(requireContext(),e)+status+(journal(requireContext()).contains(key(e))?" • saved restore state":""));
+                String stateLabel=e.state==OmsInventory.State.ENABLED?"Enabled":e.state==OmsInventory.State.DISABLED?"Disabled":"Unavailable (native list ---)";
+                boolean night=(getResources().getConfiguration().uiMode&android.content.res.Configuration.UI_MODE_NIGHT_MASK)==android.content.res.Configuration.UI_MODE_NIGHT_YES;
+                int statusColor=android.graphics.Color.parseColor(e.state==OmsInventory.State.ENABLED?(night?"#8FE3A1":"#176F34"):e.state==OmsInventory.State.DISABLED?(night?"#FFA6A2":"#A33131"):(night?"#FFD17A":"#805716"));
+                holder.statusIcon.setImageTintList(android.content.res.ColorStateList.valueOf(statusColor));
+                holder.state.setText(stateLabel);holder.state.setTextColor(statusColor);
+                String status=manager?"\n"+eligibilityLabel(e):"";
+                holder.variant.setText(variant);holder.variant.setVisibility(variant.isEmpty()?View.GONE:View.VISIBLE);
+                holder.desc.setText(targetLabel+"\n"+inspectionLabel(requireContext(),e)+status+(journal(requireContext()).contains(key(e))?" • saved restore state":""));
+                holder.checkbox.setContentDescription("Select "+title+"; "+stateLabel);
                 holder.checkbox.setOnCheckedChangeListener(null);
                 holder.checkbox.setVisibility(can?View.VISIBLE:View.GONE);
                 holder.checkbox.setEnabled(can&&!bulkPending&&!managerOperation&&!scanning&&hasVerifiedBackend());
@@ -274,7 +282,8 @@ public final class ModernOmsFragment extends Fragment {
             }
         });
     }
-    private boolean candidate(OmsInventory.Entry e){return e!=null&&e.user==Process.myUid()/100000&&e.state!=OmsInventory.State.UNKNOWN&&NativeOverlayPolicy.validId(e.identifier())&&NativeOverlayPolicy.validPackage(e.target);}
+    private boolean mapped(OmsInventory.Entry e){return e!=null&&e.user==Process.myUid()/100000&&NativeOverlayPolicy.validId(e.identifier())&&NativeOverlayPolicy.validPackage(e.target);}
+    private boolean candidate(OmsInventory.Entry e){return mapped(e)&&e.state!=OmsInventory.State.UNKNOWN;}
     /** Stock, fabricated and unknown-origin rows require explicit manual selection; never bulk-selected. */
     private boolean stock(OmsInventory.Entry e){
         if(e.protectedTarget()||e.fabricatedName!=null)return true;
@@ -300,7 +309,11 @@ public final class ModernOmsFragment extends Fragment {
         return candidate(e)&&!scanning&&hasVerifiedBackend()&&eligibilitySnapshot!=null&&eligibilitySnapshot==latest&&Objects.equals(eligibilityBackend,OmsReadOnlyProbe.backend())&&eligibility.eligible(e);
     }
     private String eligibilityLabel(OmsInventory.Entry e){
-        if(!candidate(e))return "Unavailable • unknown or unmapped state";
+        if(!mapped(e))return "Unavailable • unmapped identity";
+        if(e.state==OmsInventory.State.UNKNOWN){
+            if(scanning||!hasVerifiedBackend()||eligibilitySnapshot==null)return "Unavailable • list ---; awaiting verified backend";
+            return eligibility.known(e)?"Unavailable • "+eligibility.failure(e):"Unavailable • list ---; checking native status…";
+        }
         if(eligible(e))return "Verified mutable";
         if(scanning||!hasVerifiedBackend()||eligibilitySnapshot==null)return "Awaiting verified OMS backend";
         if(!eligibility.known(e))return "Checking native eligibility…";
@@ -309,7 +322,7 @@ public final class ModernOmsFragment extends Fragment {
         return "Unavailable • "+rejection;
     }
     private void queueEligibility(OmsInventory.Entry e){
-        if(!candidate(e)||scanning||managerOperation||!hasVerifiedBackend()||eligibilitySnapshot==null||eligibilitySnapshot!=latest||
+        if(!mapped(e)||scanning||managerOperation||!hasVerifiedBackend()||eligibilitySnapshot==null||eligibilitySnapshot!=latest||
                 eligibility.known(e)||checking.contains(key(e))||eligibilityWorker==null||eligibilityWorker.isShutdown())return;
         final int ticket=generation;
         final String expectedBackend=eligibilityBackend;
@@ -321,7 +334,9 @@ public final class ModernOmsFragment extends Fragment {
             // Shizuku disconnects between scheduling and worker start.
             try(OmsReadOnlyProbe.Session ignored=OmsReadOnlyProbe.pin()){
                 if(!expectedBackend.equals(OmsReadOnlyProbe.backend()))failure="Backend changed; refresh Manager";
-                else failure=OmsReadOnlyProbe.inspectNative(Build.VERSION.SDK_INT,e);
+                // UNKNOWN never becomes eligible; this is diagnostic-only and
+                // receives one exact bounded dump per unchanged snapshot.
+                else failure=e.state==OmsInventory.State.UNKNOWN?OmsReadOnlyProbe.inspectUnknownNative(Build.VERSION.SDK_INT,e):OmsReadOnlyProbe.inspectNative(Build.VERSION.SDK_INT,e);
             }
             mainHandler.post(()->{
                 if(ticket!=generation||root==null||!isAdded()||eligibilitySnapshot!=latest||
@@ -335,14 +350,19 @@ public final class ModernOmsFragment extends Fragment {
     private void updateFab(){
         if(managerFab==null)return;
         boolean ready=!scanning&&!managerOperation&&hasVerifiedBackend()&&eligibilitySnapshot!=null;
-        if(!selections.isEmpty()&&ready)managerFab.show();else managerFab.hide();
+        boolean present=!selections.isEmpty()&&ready;
+        managerFab.setStableActionAvailable(present);
+        // Eligibility callbacks must not show the FAB on top of an open sheet.
+        if(managerSheet!=null&&managerSheet.isSheetVisible()){
+            if(!present)managerSheet.hideSheet();
+        }else if(present)managerFab.show();else managerFab.hide();
         root.findViewById(R.id.foundry_manager_select).setEnabled(ready&&!bulkPending&&managerRows.stream().anyMatch(e->candidate(e)&&!stock(e)));
         root.findViewById(R.id.foundry_manager_clear).setEnabled(!managerOperation&&(bulkPending||!selections.isEmpty()));
     }
     private void refreshSelection(){
         if(managerList!=null&&managerList.getAdapter()!=null)managerList.getAdapter().notifyDataSetChanged();
         if(root!=null&&mode.equals("manager"))((TextView)root.findViewById(R.id.toggle_all_overlays_text)).setText(bulkPending?"Checking eligible theme overlays…":
-            !selections.isEmpty()?selections.size()+" selected • "+OmsReadOnlyProbe.backend():hasVerifiedBackend()?"Select verified mutable overlays • "+OmsReadOnlyProbe.backend():backendStatus());
+            !selections.isEmpty()?selections.size()+" selected":managerRows.size()+" overlays");
         updateFab();
     }
     private void selectManager(OmsInventory.Entry entry){
@@ -372,9 +392,10 @@ public final class ModernOmsFragment extends Fragment {
     private void sheetAction(int id,String title,Runnable action){
         TextView row=root.findViewById(id);row.setText(title);row.setOnClickListener(v->{
             if(managerSheet==null||selections.isEmpty()||managerOperation)return;
-            managerSheet.setEventListener(new com.gordonwong.materialsheetfab.MaterialSheetFabEventListener(){
-                @Override public void onSheetHidden(){super.onSheetHidden();managerSheet.setEventListener(null);action.run();}
-            });managerSheet.hideSheet();
+            final com.gordonwong.materialsheetfab.MaterialSheetFab<projekt.substratum.util.views.FloatingActionMenu> opened=managerSheet;
+            opened.setEventListener(new com.gordonwong.materialsheetfab.MaterialSheetFabEventListener(){
+                @Override public void onSheetHidden(){super.onSheetHidden();opened.setEventListener(null);if(managerSheet==opened&&root!=null&&isAdded())action.run();}
+            });opened.hideSheet();
         });
     }
     private void manageSelected(Boolean enabled,boolean uninstall){
@@ -448,8 +469,8 @@ public final class ModernOmsFragment extends Fragment {
         FixtureActions.changeDialog(requireActivity(),enable,()->{if(isAdded())scan(true);});
     }
     private static final class Row extends RecyclerView.ViewHolder{
-        final TextView name,desc;final CheckBox checkbox;final ImageView icon;
-        Row(View v){super(v);name=v.findViewById(R.id.tvName);desc=v.findViewById(R.id.desc);checkbox=v.findViewById(R.id.chkSelected);icon=v.findViewById(R.id.app_icon);
+        final TextView name,desc,state,variant;final CheckBox checkbox;final ImageView icon,statusIcon;
+        Row(View v){super(v);name=v.findViewById(R.id.tvName);desc=v.findViewById(R.id.desc);checkbox=v.findViewById(R.id.chkSelected);icon=v.findViewById(R.id.app_icon);state=v.findViewById(R.id.foundry_row_state);variant=v.findViewById(R.id.foundry_row_variant);statusIcon=v.findViewById(R.id.foundry_status_chicken);
             View sub=v.findViewById(R.id.app_icon_sub);if(sub!=null)sub.setVisibility(View.GONE);
             for(int id:new int[]{R.id.type1a,R.id.type1b,R.id.type1c,R.id.type2,R.id.type3,R.id.type4}){View item=v.findViewById(id);if(item!=null)item.setVisibility(View.GONE);}
         }
@@ -507,5 +528,5 @@ public final class ModernOmsFragment extends Fragment {
         else dialog.setPositiveButton(android.R.string.ok,null);
         dialog.show();
     }
-    @Override public void onDestroyView(){generation++;if(eligibilityWorker!=null){eligibilityWorker.shutdownNow();eligibilityWorker=null;}eligibility.clear();eligibilitySnapshot=null;eligibilityBackend=null;managerRows=Collections.emptyList();bulkPending=false;root=null;managerFab=null;managerSheet=null;managerList=null;selections.clear();checking.clear();super.onDestroyView();}
+    @Override public void onDestroyView(){if(managerFab!=null)managerFab.setStableActionAvailable(false);if(managerSheet!=null)managerSheet.setEventListener(null);generation++;if(eligibilityWorker!=null){eligibilityWorker.shutdownNow();eligibilityWorker=null;}eligibility.clear();eligibilitySnapshot=null;eligibilityBackend=null;managerRows=Collections.emptyList();bulkPending=false;root=null;managerFab=null;managerSheet=null;managerList=null;selections.clear();checking.clear();super.onDestroyView();}
 }

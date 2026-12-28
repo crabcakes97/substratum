@@ -252,7 +252,7 @@ public class MainActivity extends AppCompatActivity implements
 
     @Override
     protected void attachBaseContext(Context newBase) {
-        super.attachBaseContext(LocaleHelper.wrap(newBase));
+        super.attachBaseContext(projekt.substratum.activities.modernoms.FoundryLocalAppearance.wrap(LocaleHelper.wrap(newBase)));
     }
 
     @SuppressLint("RestrictedApi")

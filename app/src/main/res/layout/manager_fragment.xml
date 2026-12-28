@@ -184,6 +184,8 @@
             android:layout_margin="16dp"
             android:src="@drawable/floating_action_button_icon"
             android:visibility="invisible"
+            app:fabSize="normal"
+            app:maxImageSize="24dp"
             app:backgroundTint="@color/fab_background_color"
             app:layout_anchorGravity="bottom|right|end" />
 

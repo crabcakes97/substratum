@@ -10,6 +10,7 @@
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
 
     <PreferenceCategory
+        android:key="foundry_system"
         android:title="@string/settings_title">
 
         <Preference
@@ -44,7 +45,7 @@
 
     </PreferenceCategory>
 
-    <PreferenceCategory android:title="@string/settings_title_clickable">
+    <PreferenceCategory android:key="foundry_actions" android:title="@string/settings_title_clickable">
 
         <Preference
             android:key="manage_notifications"
@@ -135,7 +136,7 @@
 
     </PreferenceCategory>
 
-    <PreferenceCategory android:title="@string/settings_title_3">
+    <PreferenceCategory android:key="foundry_appearance" android:title="@string/settings_title_3">
 
         <Preference
             android:key="app_theme"

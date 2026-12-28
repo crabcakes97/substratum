@@ -52,6 +52,7 @@ public final class OmsDiagnosticsActivity extends Activity {
     private MaterialButton button(LinearLayout layout,String label){
         MaterialButton b=new MaterialButton(this);b.setText(label);layout.addView(b);return b;
     }
+    @Override protected void attachBaseContext(android.content.Context base){super.attachBaseContext(FoundryLocalAppearance.wrap(base));}
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);
@@ -59,11 +60,11 @@ public final class OmsDiagnosticsActivity extends Activity {
         final int pad=dp(16);layout.setPadding(pad,pad,pad,pad);
         layout.setBackgroundColor(getColor(R.color.foundry_surface));scroll.addView(layout);
         scroll.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets safe=insets.getInsets(android.view.WindowInsets.Type.systemBars()|android.view.WindowInsets.Type.displayCutout());layout.setPadding(pad+safe.left,pad+safe.top,pad+safe.right,pad+safe.bottom);return insets;});
-        TextView title=text("System certification",27,true);layout.addView(title);
+        TextView title=text("System certification",27,true);layout.addView(title);layout.addView(text("🐔 Poultry Overlay Service • Android Overlay Manager Service (OMS)",13,false));
         TextView note=text("🐔 CRONCH LABS   /   FOUNDRY ENGINE",13,true);note.setTextColor(getColor(R.color.foundry_primary));layout.addView(note);
         LinearLayout overview=card(layout,"Session / device");
         state=text("Awaiting read-only checks",22,true);overview.addView(state);
-        transport=text("Android "+Build.VERSION.RELEASE+" / API "+Build.VERSION.SDK_INT,14,false);overview.addView(transport);
+        transport=text("Android "+Build.VERSION.RELEASE+" / API "+Build.VERSION.SDK_INT+" • build "+Build.ID,14,false);overview.addView(transport);
         scan=button(overview,"Inspect without privilege");
         backendScan=button(overview,"Verify active backend (Root / Shizuku)");
         shizukuScan=button(overview,"Connect Shizuku");shizukuScan.setOnClickListener(v->{
@@ -115,13 +116,13 @@ public final class OmsDiagnosticsActivity extends Activity {
             for(OmsInventory.Entry entry:snapshot.inventory){
                 targets.add(entry.target);
                 if(entry.state==OmsInventory.State.ENABLED)enabled++;else if(entry.state==OmsInventory.State.DISABLED)disabled++;else other++;
-                if(showDetails)rows.append(entry.state).append(" · ").append(entry.identifier()).append("\n    ").append(entry.target).append("\n");
+                if(showDetails)rows.append(entry.state==OmsInventory.State.UNKNOWN?"UNAVAILABLE (---; inspect Manager)":entry.state.name()).append(" · ").append(entry.identifier()).append("\n    ").append(entry.target).append("\n");
             }
-            String inv=snapshot.listSucceeded?(snapshot.inventory.isEmpty()?"No parsed entries • empty or unrecognized output":enabled+" enabled / "+disabled+" disabled / "+other+" unknown\n"+targets.size()+" targets • "+snapshot.inventory.size()+" total"):"Inventory unavailable";
+            String inv=snapshot.listSucceeded?(snapshot.inventory.isEmpty()?"No parsed entries • empty or unrecognized output":enabled+" enabled / "+disabled+" disabled / "+other+" unavailable / ---\n"+targets.size()+" targets • "+snapshot.inventory.size()+" total"):"Inventory unavailable";
             // rootGranted is the engine's historical field name: it now records verified root OR authorized shell identity.
             String identity=privileged?before+" • privileged identity checked":backendStable?"No privileged identity verified for this scan":"Backend changed during scan; verify again";
-            String device="Android "+Build.VERSION.RELEASE+" / API "+Build.VERSION.SDK_INT+" • "+Build.MANUFACTURER+" "+Build.MODEL+"\nApp UID "+Process.myUid()+" • Android user "+user+"\n"+identity+"\n"+ShizukuBridge.status();
-            String compiler="Native AAPT2: "+aapt+"\nGenerated local records: "+getSharedPreferences("foundry_generated",0).getAll().size();
+            String device="Android "+Build.VERSION.RELEASE+" / API "+Build.VERSION.SDK_INT+" • "+Build.MANUFACTURER+" "+Build.MODEL+"\nPlatform build: "+Build.ID+"\nApp UID "+Process.myUid()+" • Android user "+user+"\n"+identity+"\n"+ShizukuBridge.status();
+            String compiler="Overlay Foundry QA "+projekt.substratum.BuildConfig.VERSION_CODE+" ("+projekt.substratum.BuildConfig.VERSION_NAME+")\nNative compiler: "+aapt+"\nOMS: Android framework API "+Build.VERSION.SDK_INT+" (no independent service version exposed)\n"+FoundryLocalAppearance.status(this)+"\nGenerated local records: "+getSharedPreferences("foundry_generated",0).getAll().size();
             String probes="Service help: "+(snapshot.caps.probeSucceeded?"reported":"unavailable")+
                 "\nList / dump commands: "+snapshot.caps.canInventory()+"\nEnable / disable commands: "+(snapshot.caps.has("enable")&&snapshot.caps.has("disable"))+
                 "\nLookup command: "+snapshot.caps.canInspectResource()+"\nFabrication interface reported: "+snapshot.caps.has("fabricate")+"\n"+snapshot.status;

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- CRONCH Labs original outlined preference glyph. GPL-3.0-or-later. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M12,3 A9,9 0 1,0 12,21 H14 Q16,21 16,19 Q16,16 13,16 Q12,16 12,15 Q12,13 14,13 H17 Q21,13 21,10 Q20,3 12,3 Z M7,10 L7.1,10 M10,7 L10.1,7 M14,7 L14.1,7 M17,9 L17.1,9" android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF" android:strokeWidth="1.65"
+        android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

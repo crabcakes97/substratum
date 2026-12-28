@@ -26,7 +26,20 @@ public class ModernSettingsFragment extends PreferenceFragmentCompat {
         if(about!=null){about.setTitle("Overlay Foundry version");about.setSummary("Overlay Foundry "+projekt.substratum.BuildConfig.VERSION_CODE+" • CRONCH Labs / crabcakes97");about.setIcon(R.mipmap.foundry_launcher);
             about.setOnPreferenceClickListener(p->{showAbout();return true;});}
         Preference platform=findPreference("system_platform");
-        if(platform!=null)platform.setSummary("Android "+Build.VERSION.RELEASE+" / API "+Build.VERSION.SDK_INT+"\n"+Build.MANUFACTURER+" "+Build.MODEL);
+        if(platform!=null){platform.setSummary("Android "+Build.VERSION.RELEASE+" / API "+Build.VERSION.SDK_INT+"\n"+Build.MANUFACTURER+" "+Build.MODEL+" • OS and device details");icon(platform,R.drawable.foundry_pref_chip);}
+        icon("system_status",R.drawable.foundry_pref_gear);
+        icon("manage_notifications",R.drawable.foundry_pref_bell);
+        summary("manage_notifications","Choose the app's Android notification settings");
+        icon("manage_space",R.drawable.foundry_pref_storage);
+        summary("manage_space","Open Android app info to manage local storage");
+        icon("app_theme",R.drawable.foundry_pref_palette);
+        icon("lite_mode",R.drawable.foundry_pref_bolt);
+        icon("grid_style_cards_count",R.drawable.foundry_pref_grid);
+        categoryIcon("foundry_system",R.drawable.foundry_pref_gear);
+        categoryIcon("foundry_actions",R.drawable.foundry_pref_sliders);
+        categoryIcon("foundry_automation",R.drawable.foundry_pref_clock);
+        categoryIcon("foundry_user_prefs",R.drawable.foundry_pref_person);
+        categoryIcon("foundry_appearance",R.drawable.foundry_pref_palette);
         click("system_status",()->startActivity(new Intent(requireContext(),OmsDiagnosticsActivity.class)));
         click("manage_notifications",()->startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE,requireContext().getPackageName())));
@@ -42,7 +55,10 @@ public class ModernSettingsFragment extends PreferenceFragmentCompat {
         updateGridSummary();
         Preference shizuku=findPreference("about_andromeda");
         if(shizuku!=null){
-            shizuku.setTitle("Shizuku • Wireless OMS");shizuku.setSummary(ShizukuBridge.status());
+            shizuku.setTitle("Shizuku • Wireless OMS");shizuku.setSummary(shizukuSummary());
+            // Use the actual installed application's icon, not a downloaded approximation.
+            try{shizuku.setIcon(requireContext().getPackageManager().getApplicationIcon("moe.shizuku.privileged.api"));shizuku.setIconSpaceReserved(true);}
+            catch(android.content.pm.PackageManager.NameNotFoundException e){icon(shizuku,R.drawable.foundry_pref_connect);}
             shizuku.setVisible(true);shizuku.setEnabled(true);
             shizuku.setOnPreferenceClickListener(item->{
                 ShizukuBridge.request(requireContext());
@@ -70,42 +86,59 @@ public class ModernSettingsFragment extends PreferenceFragmentCompat {
                 p.setVisible(false);
             }
         }
-        PreferenceCategory cronch=new PreferenceCategory(requireContext());cronch.setTitle("CRONCH Labs");
+        PreferenceCategory cronch=new PreferenceCategory(requireContext());cronch.setTitle("🐔 CRONCH Labs");
         getPreferenceScreen().addPreference(cronch);
         PreferenceCategory automation=findPreference("foundry_automation");
         if(automation!=null){
             SwitchPreferenceCompat refresh=new SwitchPreferenceCompat(requireContext());
             refresh.setKey("cronch_cert_auto_refresh");refresh.setTitle("Refresh certification on return");
             refresh.setSummary("Run another read-only inventory scan when returning to certification. Never applies overlays or requests privilege in the background.");
-            refresh.setDefaultValue(false);automation.addPreference(refresh);
+            refresh.setDefaultValue(false);icon(refresh,R.drawable.foundry_pref_refresh);automation.addPreference(refresh);
         }
         PreferenceCategory user=findPreference("foundry_user_prefs");
         if(user!=null){
             SwitchPreferenceCompat inventory=new SwitchPreferenceCompat(requireContext());
             inventory.setKey("cronch_all_overlays");inventory.setTitle("Show system overlay inventory");
             inventory.setSummary("Include OEM, Material You and carrier overlay entries in Manager. Android still decides which individual changes are permitted.");
-            inventory.setDefaultValue(false);user.addPreference(inventory);
+            inventory.setDefaultValue(false);icon(inventory,R.drawable.foundry_pref_list);user.addPreference(inventory);
             SwitchPreferenceCompat details=new SwitchPreferenceCompat(requireContext());
             details.setKey("cronch_cert_show_details");details.setTitle("Detailed certification inventory");
             details.setSummary("Include individual overlay identifiers and targets on the certification page.");
-            details.setDefaultValue(true);user.addPreference(details);
+            details.setDefaultValue(true);icon(details,R.drawable.foundry_pref_details);user.addPreference(details);
         }
         Preference diagnostics=new Preference(requireContext());diagnostics.setTitle("System certification & engine");
         diagnostics.setSummary("Verified identity, native OMS, compiler and overlay inventory");
-        cronch.addPreference(diagnostics);diagnostics.setOnPreferenceClickListener(p->{
+        icon(diagnostics,R.drawable.foundry_pref_shield);cronch.addPreference(diagnostics);diagnostics.setOnPreferenceClickListener(p->{
             startActivity(new Intent(requireContext(),OmsDiagnosticsActivity.class));return true;});
-        Preference showcase=new Preference(requireContext());showcase.setTitle("🐔 CRONCH Labs Showcase");
-        showcase.setSummary("Interactive on-device Material You gallery and the real signed preview kit");
-        cronch.addPreference(showcase);showcase.setOnPreferenceClickListener(p->{FoundryShowcase.show(requireActivity());return true;});
-        Preference fixture=new Preference(requireContext());fixture.setTitle("CRONCH Color Preview kit");fixture.setSummary("Manage the signed preview target and five built-in presets");
-        cronch.addPreference(fixture);fixture.setOnPreferenceClickListener(p->{ThemeCompilerActions.show(requireActivity(),FixtureActions.THEME,FixtureActions.TARGET);return true;});
+        Preference paletteLab=new Preference(requireContext());paletteLab.setTitle("🐔 CRONCH Palette Lab");
+        paletteLab.setSummary("Read Material You colors, design and save local tonal palettes, apply a selected color to the signed preview");
+        icon(paletteLab,R.drawable.foundry_pref_palette);PreferenceCategory appearance=findPreference("foundry_appearance");if(appearance!=null)appearance.addPreference(paletteLab);else cronch.addPreference(paletteLab);paletteLab.setOnPreferenceClickListener(p->{FoundryPaletteEditor.show(requireActivity());return true;});
+        Preference fixture=new Preference(requireContext());fixture.setTitle("🐔 CRONCH Color Preview kit");fixture.setSummary("Manage the signed preview target and five built-in presets");
+        icon(fixture,R.drawable.foundry_pref_palette);cronch.addPreference(fixture);fixture.setOnPreferenceClickListener(p->{ThemeCompilerActions.show(requireActivity(),FixtureActions.THEME,FixtureActions.TARGET);return true;});
         Preference install=new Preference(requireContext());install.setTitle("Install theme / overlay APK");
         install.setSummary("Choose a local APK; Android confirms installation.");
-        cronch.addPreference(install);install.setOnPreferenceClickListener(p->{((projekt.substratum.MainActivity)requireActivity()).chooseApk();return true;});
+        icon(install,R.drawable.foundry_pref_download);cronch.addPreference(install);install.setOnPreferenceClickListener(p->{((projekt.substratum.MainActivity)requireActivity()).chooseApk();return true;});
         Preference notes=new Preference(requireContext());notes.setTitle("Change notes & contributors");
         notes.setSummary("Modern OMS compatibility; original assets and credits retained.");
-        cronch.addPreference(notes);notes.setOnPreferenceClickListener(p->{showNotes();return true;});
+        icon(notes,R.drawable.foundry_pref_notes);cronch.addPreference(notes);notes.setOnPreferenceClickListener(p->{showNotes();return true;});
     }
+    private android.graphics.drawable.Drawable paletteIcon(int drawable){
+        android.graphics.drawable.Drawable d=requireContext().getDrawable(drawable);
+        if(d!=null){d=d.mutate();d.setTint(requireContext().getColor(R.color.foundry_primary));}
+        return d;
+    }
+    private void icon(Preference p,int drawable){if(p!=null){p.setIcon(paletteIcon(drawable));p.setIconSpaceReserved(true);}}
+    private void icon(String key,int drawable){icon(findPreference(key),drawable);}
+    private void summary(String key,String text){Preference p=findPreference(key);if(p!=null)p.setSummary(text);}
+    private void categoryIcon(String key,int drawable){
+        Preference p=findPreference(key);if(p==null||p.getTitle()==null)return;
+        android.graphics.drawable.Drawable d=paletteIcon(drawable);if(d==null)return;
+        int size=Math.round(20*getResources().getDisplayMetrics().density);d.setBounds(0,0,size,size);
+        android.text.SpannableString title=new android.text.SpannableString("  "+p.getTitle());
+        title.setSpan(new android.text.style.ImageSpan(d,android.text.style.DynamicDrawableSpan.ALIGN_CENTER),0,1,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        p.setTitle(title);
+    }
+    private String shizukuSummary(){return ShizukuBridge.status()+"\nConnect through an approved Shizuku service";}
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener rootListener=(shared,key)->{
         if("root_access".equals(key)||"oms_state".equals(key))updateRootStatus();
         if("app_theme".equals(key))updateThemeSummary();
@@ -115,7 +148,7 @@ public class ModernSettingsFragment extends PreferenceFragmentCompat {
         Preference p=findPreference("app_theme");if(p==null)return;
         String selected=getPreferenceManager().getSharedPreferences().getString("app_theme","auto");
         int label="dark".equals(selected)?R.string.app_theme_dark:"light".equals(selected)?R.string.app_theme_disabled:R.string.app_theme_auto;
-        p.setSummary(getString(R.string.app_theme_text,getString(label))+" • Material You app colors");
+        p.setSummary(getString(R.string.app_theme_text,getString(label))+" • "+FoundryLocalAppearance.status(requireContext()));
     }
     private void updateGridSummary(){
         Preference p=findPreference("grid_style_cards_count");if(p!=null)p.setSummary(getString(R.string.grid_size_text,getPreferenceManager().getSharedPreferences().getInt("grid_style_cards_count",1),1));
@@ -135,11 +168,11 @@ public class ModernSettingsFragment extends PreferenceFragmentCompat {
     private final Handler statusHandler=new Handler(Looper.getMainLooper());
     private final Runnable tick=new Runnable(){@Override public void run(){if(isAdded()&&isResumed()){updateRootStatus();statusHandler.postDelayed(this,1000);}}};
     private void updateRootStatus(){
-        Preference shizuku=findPreference("about_andromeda");if(shizuku!=null)shizuku.setSummary(ShizukuBridge.status());
+        Preference shizuku=findPreference("about_andromeda");if(shizuku!=null)shizuku.setSummary(shizukuSummary());
         Preference status=findPreference("system_status");
-        if(status!=null)status.setSummary(ModernOmsFragment.hasVerifiedRoot()?
+        if(status!=null)status.setSummary((ModernOmsFragment.hasVerifiedRoot()?
             (OmsReadOnlyProbe.backend()+(ModernOmsFragment.hasVerifiedOms()?" • OMS available":" • checking OMS")):
-            (ShizukuBridge.connected()?"Shizuku connected • verify OMS":"Backend not verified • open certification"));
+            (ShizukuBridge.connected()?"Shizuku connected • verify OMS":"Backend not verified • open certification"))+"\nView system status and native engine certification");
     }
     @Override public void onResume(){
         super.onResume();
@@ -155,23 +188,73 @@ public class ModernSettingsFragment extends PreferenceFragmentCompat {
     private void click(String key,Runnable action){
         Preference p=findPreference(key);if(p!=null)p.setOnPreferenceClickListener(item->{action.run();return true;});
     }
+    private void openLink(String url){
+        try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}
+        catch(android.content.ActivityNotFoundException e){new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext()).setTitle("Link").setMessage(url).setPositiveButton(android.R.string.ok,null).show();}
+    }
+    private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
+    private android.widget.TextView aboutText(String value,int size){android.widget.TextView t=new android.widget.TextView(requireContext());t.setText(value);t.setTextSize(size);t.setTextColor(requireContext().getColor(R.color.foundry_on_surface));t.setPadding(0,dp(4),0,dp(4));return t;}
+    private com.google.android.material.button.MaterialButton aboutButton(android.widget.LinearLayout group,String label,Runnable task){
+        com.google.android.material.button.MaterialButton b=new com.google.android.material.button.MaterialButton(requireContext());b.setText(label);b.setMinHeight(dp(48));b.setOnClickListener(v->task.run());group.addView(b);return b;
+    }
     private void showNotes(){
-        new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext()).setTitle("CRONCH Labs 🐔")
-            .setMessage("Material You app-side dynamic colors, rounded theme cards and compact artwork, original navigation and circular theme menu, and one-confirmation native install/apply for locally compiled overlays. Five presets use the same controlled preview target. Build 1030 physically compiled, signed, installed, applied and restored the tested colors on Moto Android 16. Shizuku and this build’s expanded controls require device validation.\n\n"
-              +"Original Projekt Substratum developers, Layers contributors and translators retained. Modernization by CRONCH Labs / crabcakes97. GPL-3.0-or-later.\n\n"
-              +"System theme policy remains enforced. Legacy Andromeda, Sungstratum and Interfacer automation is not used. General legacy formats remain in development; modern public scalar values can use the on-device compiler.")
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext()).setTitle("What's new • QA "+projekt.substratum.BuildConfig.VERSION_CODE)
+            .setMessage("• Stabilized action button and clearer overlay state diagnostics.\n• Better Manager selection and accessible status rows.\n• CRONCH Palette Lab, local app appearance, true fixture apply/disable.\n• Refreshed settings, navigation and About.\n\nSystem resource policy still applies. Device-test evidence is in the study; QA changes require physical verification.")
+            .setNeutralButton("Read study",(d,w)->openLink("https://github.com/crabcakes97/substratum/blob/overlay-foundry-modern-qa/docs/CRONCH-OMS-Signature-Lab.md"))
+            .setPositiveButton(android.R.string.ok,null).show();
+    }
+    private void showList(String title,String[] values){new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext()).setTitle(title).setItems(values,(d,w)->{}).setPositiveButton(android.R.string.ok,null).show();}
+    private void showTranslators(){
+        java.util.List<String> names=new java.util.ArrayList<>();
+        try(java.io.BufferedReader in=new java.io.BufferedReader(new java.io.InputStreamReader(getResources().openRawResource(R.raw.translators),java.nio.charset.StandardCharsets.UTF_8))){
+            String line;in.readLine();while((line=in.readLine())!=null)if(!line.trim().isEmpty())names.add(line);
+        }catch(Exception e){names.add("Original translation credits retained in the upstream repository.");}
+        showList("Original Substratum translators",names.toArray(new String[0]));
+    }
+    private void showLicenseText(String path,String title){
+        StringBuilder body=new StringBuilder();
+        try(java.io.BufferedReader in=new java.io.BufferedReader(new java.io.InputStreamReader(requireContext().getAssets().open(path),java.nio.charset.StandardCharsets.UTF_8))){
+            String row;while((row=in.readLine())!=null)body.append(row).append('\n');
+        }catch(Exception e){body.append("License text unavailable on device. Use the linked source repository.");}
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext()).setTitle(title).setMessage(body.toString()).setPositiveButton(android.R.string.ok,null).show();
+    }
+    private void showLicenses(){
+        java.util.List<String> choices=new java.util.ArrayList<>();choices.add("Project GPL-3.0");
+        try{String[] files=requireContext().getAssets().list("cronch_aapt2_licenses");if(files!=null)for(String name:files)if(name.endsWith(".txt"))choices.add(name);}catch(Exception ignored){}
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext()).setTitle("License notices")
+            .setItems(choices.toArray(new String[0]),(d,n)->{if(n==0)showLicenseText("cronch_foundry_LICENSE.txt","GPL-3.0");else showLicenseText("cronch_aapt2_licenses/"+choices.get(n),choices.get(n));})
+            .setNeutralButton("Full source & notices",(d,w)->openLink("https://github.com/crabcakes97/substratum/tree/overlay-foundry-modern-qa/third_party"))
             .setPositiveButton(android.R.string.ok,null).show();
     }
     private void showAbout(){
-        View v=getLayoutInflater().inflate(R.layout.about_substratum_sheet_dialog,null);
-        v.findViewById(R.id.contributors).setOnClickListener(w->new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext()).setTitle("Contributors")
-            .setItems(getResources().getStringArray(R.array.substratum_contributors),null).setPositiveButton(android.R.string.ok,null).show());
-        v.findViewById(R.id.layers_contributors).setOnClickListener(w->new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext()).setTitle("Layers contributors")
-            .setItems(getResources().getStringArray(R.array.layers_contributors),null).setPositiveButton(android.R.string.ok,null).show());
-        v.findViewById(R.id.github_source).setOnClickListener(w->startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/crabcakes97/substratum"))));
-        v.findViewById(R.id.team).setOnClickListener(w->showNotes());
-        v.findViewById(R.id.translators).setOnClickListener(w->showNotes());
-        new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext()).setTitle("Overlay Foundry by CRONCH Labs").setView(v)
-            .setPositiveButton(android.R.string.ok,null).show();
+        android.widget.ScrollView scroll=new android.widget.ScrollView(requireContext());android.widget.LinearLayout content=new android.widget.LinearLayout(requireContext());
+        content.setOrientation(android.widget.LinearLayout.VERTICAL);int pad=dp(16);content.setPadding(pad,pad,pad,pad);scroll.addView(content);
+        android.widget.ImageView icon=new android.widget.ImageView(requireContext());icon.setImageResource(R.mipmap.foundry_launcher);icon.setContentDescription("Overlay Foundry logo");
+        content.addView(icon,new android.widget.LinearLayout.LayoutParams(dp(64),dp(64)));
+        content.addView(aboutText("Overlay Foundry • QA "+projekt.substratum.BuildConfig.VERSION_CODE,22));
+        content.addView(aboutText("CRONCH Labs / Kyle Hungerford (crabcakes97)\nIndependent modernization of Projekt Substratum.",14));
+        aboutButton(content,"Kyle / CRONCH Labs • GitHub",()->openLink("https://github.com/crabcakes97"));
+        aboutButton(content,"Overlay Foundry • QA source",()->openLink("https://github.com/crabcakes97/substratum/tree/overlay-foundry-modern-qa"));
+        aboutButton(content,"Original Projekt Substratum",()->openLink("https://github.com/substratum/substratum"));
+        aboutButton(content,"What's new",this::showNotes);
+        aboutButton(content,"Original maintainers and leadership",()->showList("Original Projekt Substratum leadership",new String[]{
+            getString(R.string.team_nicholas)+" • "+getString(R.string.team_nicholas_description),
+            getString(R.string.team_syko)+" • "+getString(R.string.team_syko_description),
+            getString(R.string.team_ivan)+" • "+getString(R.string.team_ivan_description),
+            getString(R.string.team_surge)+" • "+getString(R.string.team_surge_description),
+            getString(R.string.team_george)+" • "+getString(R.string.team_george_description),
+            getString(R.string.team_nathan)+" • "+getString(R.string.team_nathan_description),
+            getString(R.string.team_char)+" • "+getString(R.string.team_char_description),
+            getString(R.string.team_harsh)+" • "+getString(R.string.team_harsh_description)}));
+        aboutButton(content,"Substratum contributors",()->showList("Substratum contributors",getResources().getStringArray(R.array.substratum_contributors)));
+        aboutButton(content,"Layers contributors",()->showList("Layers contributors",getResources().getStringArray(R.array.layers_contributors)));
+        aboutButton(content,"Translation contributors",this::showTranslators);
+        aboutButton(content,"Foundry lore",()->new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext()).setTitle("Foundry lore")
+            .setMessage("Deep beneath the Coop, the Moai guards the Dorito of Immutable Crunch. The Foundry forges new palettes while the Poultry Overlay Service keeps the realm in order.")
+            .setPositiveButton(android.R.string.ok,null).show()).setIcon(paletteIcon(R.drawable.foundry_pref_notes));
+        aboutButton(content,"Palette editor inspiration • ColorBlendr",()->openLink("https://github.com/Mahmud0808/ColorBlendr"));
+        content.addView(aboutText("Palette Lab independently implements local colors. Original code, resources, credits and licenses remain preserved.",13));
+        aboutButton(content,"Project & third-party license notices",this::showLicenses);
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext()).setTitle("🐔 About CRONCH Labs").setView(scroll).setPositiveButton(android.R.string.ok,null).show();
     }
 }

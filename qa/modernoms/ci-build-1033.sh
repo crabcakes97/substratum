@@ -38,12 +38,15 @@ done
 python3 tests/modernoms/check_startup_theme.py
 python3 tests/modernoms/check_foundry_batch.py
 python3 tests/modernoms/check_manager_1032.py
-FOUNDRY_EXPECTED_VERSION=1032 FOUNDRY_EXPECTED_STAGE=14 bash tests/modernoms/run_foundry_1028.sh
+python3 tests/modernoms/check_foundry_1033.py
+FOUNDRY_EXPECTED_VERSION=1033 FOUNDRY_EXPECTED_STAGE=15 bash tests/modernoms/run_foundry_1028.sh
 # Native manager command grammar and dump verification regression
 mkdir -p "$w/native-tests"
-"$JAVA_HOME/bin/javac" --release 8 -d "$w/native-tests" app/src/main/java/projekt/substratum/modernoms/*.java tests/modernoms/NativeOverlayPolicyTest1031.java tests/modernoms/NativeManagerSelectionTest1032.java
+"$JAVA_HOME/bin/javac" --release 8 -d "$w/native-tests" app/src/main/java/projekt/substratum/modernoms/*.java tests/modernoms/NativeOverlayPolicyTest1031.java tests/modernoms/NativeManagerSelectionTest1032.java tests/modernoms/NativeOverlayDiagnosticTest1033.java tests/modernoms/CronchTonalPaletteTest1033.java
 "$JAVA_HOME/bin/java" -cp "$w/native-tests" projekt.substratum.modernoms.NativeOverlayPolicyTest1031
 "$JAVA_HOME/bin/java" -cp "$w/native-tests" projekt.substratum.modernoms.NativeManagerSelectionTest1032
+"$JAVA_HOME/bin/java" -cp "$w/native-tests" projekt.substratum.modernoms.NativeOverlayDiagnosticTest1033
+"$JAVA_HOME/bin/java" -cp "$w/native-tests" projekt.substratum.modernoms.CronchTonalPaletteTest1033
 # Independent migration safety host test.
 mkdir "$w/test"
 "$JAVA_HOME/bin/javac" --release 8 -d "$w/test" app/src/main/java/projekt/substratum/modernoms/OmsInventory.java app/src/main/java/projekt/substratum/modernoms/LegacyMigrationPolicy.java tests/modernoms/LegacyMigrationPolicyTest.java
@@ -64,19 +67,19 @@ PY
 # New disposable CI QA signing identity. No private signing data is retained.
 export FOUNDRY_EPHEMERAL_PASS
 FOUNDRY_EPHEMERAL_PASS=$(openssl rand -hex 32)
-"$JAVA_HOME/bin/keytool" -genkeypair -keystore "$w/qa.p12" -storetype PKCS12 -alias qa -keyalg RSA -keysize 3072 -validity 3650 -dname 'CN=Overlay Foundry 1032 disposable QA' -storepass:env FOUNDRY_EPHEMERAL_PASS -keypass:env FOUNDRY_EPHEMERAL_PASS >/dev/null 2>&1
+"$JAVA_HOME/bin/keytool" -genkeypair -keystore "$w/qa.p12" -storetype PKCS12 -alias qa -keyalg RSA -keysize 3072 -validity 3650 -dname 'CN=Overlay Foundry 1033 disposable QA' -storepass:env FOUNDRY_EPHEMERAL_PASS -keypass:env FOUNDRY_EPHEMERAL_PASS >/dev/null 2>&1
 "$bt/zipalign" -p -f 4 "$in" "$w/aligned.apk"
 mkdir -p foundry-verified
-out=foundry-verified/Overlay-Foundry-1032-QA-arm64.apk
+out=foundry-verified/Overlay-Foundry-1033-QA-arm64.apk
 "$bt/apksigner" sign --ks "$w/qa.p12" --ks-key-alias qa --ks-pass env:FOUNDRY_EPHEMERAL_PASS --key-pass env:FOUNDRY_EPHEMERAL_PASS --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled false --out "$out" "$w/aligned.apk"
 unset FOUNDRY_EPHEMERAL_PASS
 "$bt/apksigner" verify --verbose --print-certs "$out" | tee foundry-verified/signature.txt
 grep -Fq 'Verified using v2 scheme (APK Signature Scheme v2): true' foundry-verified/signature.txt
 "$bt/zipalign" -c -p 4 "$out"
 "$bt/aapt2" dump badging "$out" | tee foundry-verified/badging.txt
-grep -q "package: name='projekt.substratum.cronchqa.stage14' versionCode='1032'" foundry-verified/badging.txt
+grep -q "package: name='projekt.substratum.cronchqa.stage15' versionCode='1033'" foundry-verified/badging.txt
 # Signing cannot change resources; confirm actual final artifact too.
 python3 tests/modernoms/check_startup_theme.py "$out"
-(cd foundry-verified && sha256sum Overlay-Foundry-1032-QA-arm64.apk > SHA256SUMS)
+(cd foundry-verified && sha256sum Overlay-Foundry-1033-QA-arm64.apk > SHA256SUMS)
 git rev-parse HEAD > foundry-verified/source-commit.txt
 printf '%s\n' 'Signed with new disposable QA certificate; cannot update prior differently signed QA build. Host/linked APK checks only; physical launch remains unverified.' > foundry-verified/QA-NOTES.txt

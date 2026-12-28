@@ -185,6 +185,18 @@ public final class OmsReadOnlyProbe {
             return dump.code==0?NativeOverlayPolicy.check(dump.out,found):"Native dump failed: "+dump.diagnosis();
         }
     }
+    /** Explain an UNKNOWN list row with one read-only exact dump. Even a
+     * successful diagnostic cannot authorize enabling or disabling an UNKNOWN row. */
+    public static String inspectUnknownNative(int sdk,OmsInventory.Entry selected){
+        try(Session ignored=pin()){
+            if(sdk<31||sdk>37||selected==null||selected.state!=OmsInventory.State.UNKNOWN||!NativeOverlayPolicy.validId(selected.identifier())||!NativeOverlayPolicy.validPackage(selected.target)||selected.user<0)return "Native state unverified";
+            Result id=run(45,"su","-c","/system/bin/id -u");if(!uidAccepted(id.code,id.out))return "Backend unavailable; exact state unknown";
+            OmsInventory.Entry found=nativeExact(targetedList(selected.user,selected.target),selected);
+            if(found==null||found.state!=OmsInventory.State.UNKNOWN)return "Overlay inventory changed or unavailable; refresh Manager";
+            Result dump=run(15,"su","-c","/system/bin/cmd overlay dump --user "+found.user+" "+found.identifier());
+            return NativeOverlayDiagnostic.classify(found,dump);
+        }
+    }
     public static String setNative(int sdk,OmsInventory.Entry selected,boolean enabled){try(Session ignored=pin()){return setNativePinned(sdk,selected,enabled);}}
     private static String setNativePinned(int sdk,OmsInventory.Entry selected,boolean enabled){
         if(sdk<31||sdk>37||selected==null||!NativeOverlayPolicy.validId(selected.identifier())||!NativeOverlayPolicy.validPackage(selected.target)||selected.user<0||selected.state==OmsInventory.State.UNKNOWN)return "Overlay not eligible";

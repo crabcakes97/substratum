@@ -97,8 +97,8 @@ public class ThemeAdapter extends RecyclerView.Adapter<ThemeAdapter.ViewHolder> 
         viewHolderBinding.themeCard.setOnLongClickListener(view -> {
             if(Build.VERSION.SDK_INT>=31){
                 if(themeItem.isShowcase()){
-                    new com.google.android.material.dialog.MaterialAlertDialogBuilder(view.getContext()).setTitle("CRONCH Labs Showcase")
-                        .setMessage("Built-in Material You controls. No external theme or system overlay is installed by opening the showcase.").setPositiveButton(android.R.string.ok,null).show();return true;
+                    new com.google.android.material.dialog.MaterialAlertDialogBuilder(view.getContext()).setTitle("🐔 CRONCH Labs Showcase")
+                        .setMessage("Built-in Material You controls and real compile/apply for the signed CRONCH Color Preview target. Opening the showcase does not install or change any overlay.").setPositiveButton(android.R.string.ok,null).show();return true;
                 }
                 if(themeItem.getFixtureColorIndex()>=0){
                     new com.google.android.material.dialog.MaterialAlertDialogBuilder(view.getContext()).setTitle(themeItem.getThemeName())
