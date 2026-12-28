@@ -48,7 +48,7 @@
             android:id="@+id/drawer_container"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:layout_above="@id/bottomBar"
+            android:layout_above="@id/foundry_nav_container"
             android:layout_below="@+id/toolbar">
 
             <FrameLayout
@@ -62,14 +62,14 @@
             android:id="@+id/bottomBar_shadow"
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_above="@id/bottomBar"
+            android:layout_above="@id/foundry_nav_container"
             android:background="@drawable/bottombar_shadow" />
 
+        <LinearLayout android:id="@+id/foundry_nav_container" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_alignParentBottom="true" android:orientation="vertical">
         <com.google.android.material.bottomnavigation.BottomNavigationView
             android:id="@+id/bottomBar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_alignParentBottom="true"
             android:background="@drawable/bottombar_bar_background"
             android:elevation="0dp"
             app:elevation="0dp"
@@ -78,5 +78,7 @@
             app:itemIconTint="@color/foundry_navigation_icon"
             app:itemTextColor="@color/foundry_navigation_text"
             app:menu="@menu/bottombar_tabs" />
+        <projekt.substratum.activities.modernoms.FoundryNavigation android:id="@+id/foundry_navigation" android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone" />
+        </LinearLayout>
     </RelativeLayout>
 </layout>

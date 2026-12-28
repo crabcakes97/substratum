@@ -12,6 +12,7 @@ import java.security.cert.X509Certificate;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 import projekt.substratum.modernoms.PublicScalarCompiler;
+import projekt.substratum.modernoms.LegacyThemeVariants;
 
 /** Real device-side AAPT2 for literal public resource-map overlays; no root or package-manager writes during compilation. */
 public final class DeviceThemeCompiler {
@@ -51,18 +52,23 @@ public final class DeviceThemeCompiler {
     public static String version(Context c)throws Exception{return exec(c,"version").trim();}
     private static void write(File f,String text)throws IOException{File parent=f.getParentFile();if(!parent.isDirectory()&&!parent.mkdirs())throw new IOException("Cannot create staging directory");try(OutputStream out=new FileOutputStream(f)){out.write(text.getBytes(StandardCharsets.UTF_8));}}
     private static String read(InputStream in)throws IOException{try(InputStream s=in;ByteArrayOutputStream o=new ByteArrayOutputStream()){byte[] b=new byte[4096];for(int n;(n=s.read(b))!=-1;){if(o.size()+n>65536)throw new IOException("Scalar resource file too large");o.write(b,0,n);}return new String(o.toByteArray(),StandardCharsets.UTF_8);}}
-    public static Map<String,String> themeResources(Context c,String theme,String target)throws Exception{
-        require(pkg(theme)&&pkg(target),"Invalid theme or target");
+    static LegacyThemeVariants.Assets themeAssets(Context c,String theme)throws Exception {
+        require(pkg(theme),"Invalid theme package");
         android.content.res.AssetManager assets=c.getPackageManager().getResourcesForApplication(theme).getAssets();
-        String dir="overlays/"+target+"/res";
-        String[] dirs=assets.list(dir);require(dirs!=null&&dirs.length>0,"No res assets found");
-        for(String name:dirs)require(name.equals("values"),"Only unqualified scalar values supported; found "+name);
-        Map<String,String> all=new LinkedHashMap<>();String[] files=assets.list(dir+"/values");
-        require(files!=null&&files.length>0&&files.length<101,"No supported values assets");
-        for(String name:files){require(name.matches("[A-Za-z0-9_.-]+\\.xml"),"Only values XML supported");
-            Map<String,String> rows=PublicScalarCompiler.parseValues(read(assets.open(dir+"/values/"+name)));
-            for(Map.Entry<String,String> e:rows.entrySet())require(all.put(e.getKey(),e.getValue())==null,"Duplicate theme resource");}
-        return all;
+        return new LegacyThemeVariants.Assets(){
+            @Override public String[] list(String path)throws IOException{return assets.list(path);}
+            @Override public String read(String path)throws IOException{return DeviceThemeCompiler.read(assets.open(path));}
+        };
+    }
+    static String targetLimitation(Context c,String target){
+        try{ordinaryTarget(c,target);return "";}catch(Exception e){return e.getMessage()==null?"Unsupported or unavailable target":e.getMessage();}
+    }
+    public static Map<String,String> themeResources(Context c,String theme,String target)throws Exception{
+        return themeResources(c,theme,target,LegacyThemeVariants.Selection.defaults());
+    }
+    public static Map<String,String> themeResources(Context c,String theme,String target,LegacyThemeVariants.Selection selection)throws Exception{
+        ordinaryTarget(c,target);
+        return LegacyThemeVariants.assemble(themeAssets(c,theme),target,selection);
     }
     private static KeyStore.Entry signingKey()throws Exception{
         KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
+ <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
+  <TextView android:id="@+id/foundry_profile_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Blueprint library" android:drawableStart="@drawable/foundry_nav_profiles" android:drawablePadding="10dp" android:textSize="24sp" android:textStyle="bold" />
+  <TextView android:id="@+id/foundry_profile_scope" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Archive your inventory. Restore only verified Foundry overlay states." android:layout_marginTop="8dp" android:textSize="14sp"/>
+  <ProgressBar android:id="@id/header_loading_bar" android:layout_width="match_parent" android:layout_height="4dp" android:visibility="gone" style="?android:progressBarStyleHorizontal"/>
+  <androidx.cardview.widget.CardView android:id="@id/backup_card" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" app:cardCornerRadius="20dp" app:cardElevation="0dp">
+   <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="16dp" android:orientation="vertical">
+    <TextView android:id="@id/backup_card_header_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="New blueprint" android:textSize="18sp" android:textStyle="bold"/>
+    <TextView android:id="@id/backup_card_summary_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="14sp" android:layout_marginTop="4dp"/>
+    <EditText android:id="@id/backup_card_profile_name_entry" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:hint="Blueprint name" android:inputType="textCapSentences" android:maxLines="1" android:layout_marginTop="8dp"/>
+    <com.google.android.material.button.MaterialButton android:id="@id/backup_card_action_button" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="Save inventory" />
+   </LinearLayout>
+  </androidx.cardview.widget.CardView>
+  <androidx.cardview.widget.CardView android:id="@id/restore_card" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" app:cardCornerRadius="20dp" app:cardElevation="0dp">
+   <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
+    <TextView android:id="@id/restore_card_header_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Saved blueprints" android:textSize="18sp" android:textStyle="bold"/>
+    <TextView android:id="@id/restore_card_summary_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="14sp" android:layout_marginTop="4dp"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="8dp">
+     <Spinner android:id="@id/restore_card_profile_select_spinner" android:layout_width="0dp" android:layout_weight="1" android:layout_height="48dp" android:contentDescription="Saved blueprint"/>
+     <ImageButton android:id="@id/restore_card_delete_button" android:layout_width="48dp" android:layout_height="48dp" android:background="?android:selectableItemBackgroundBorderless" android:src="@drawable/spinner_remove_item" android:contentDescription="Delete selected blueprint"/>
+    </LinearLayout>
+    <com.google.android.material.button.MaterialButton android:id="@id/restore_card_action_button" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="Review / restore" />
+   </LinearLayout>
+  </androidx.cardview.widget.CardView>
+  <View android:id="@id/scheduled_profiles_card" android:layout_width="0dp" android:layout_height="0dp" android:visibility="gone"/>
+ </LinearLayout>
+</ScrollView>

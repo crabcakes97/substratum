@@ -40,7 +40,8 @@ batch_code = [block(actions, x) for x in (
 harness = '''
 import java.util.*;
 public final class FoundryBatchHostTest {
-    private final List<String> targets=Arrays.asList("a","b","c");
+    private final List<String> targets=Arrays.asList("a","b","c","android");
+    private final List<String> eligibleTargets=Arrays.asList("a","b","c");
     private final LinkedHashSet<String> selectedTargets=new LinkedHashSet<>();
     private String selected;
     private void selectionChanged(){}
@@ -52,10 +53,10 @@ public final class FoundryBatchHostTest {
         check(ui.selectedSnapshot().equals(Arrays.asList("a","b")),"second select retains first and stable order");
         ui.select("b",false);
         check(ui.selectedSnapshot().equals(Collections.singletonList("a")),"uncheck only one");
-        ui.select("missing",true);
+        ui.select("missing",true);ui.select("android",true);
         check(ui.selectedSnapshot().equals(Collections.singletonList("a")),"unlisted target refused");
         ui.toggleSelectAll();
-        check(ui.selectedSnapshot().equals(Arrays.asList("a","b","c")),"select all adds every target");
+        check(ui.selectedSnapshot().equals(Arrays.asList("a","b","c")),"select all adds eligible targets only, not system");
         List<String> snapshot=ui.selectedSnapshot();
         ui.toggleSelectAll();
         check(ui.selectedSnapshot().isEmpty()&&ui.selected==null,"clear all leaves no action target");

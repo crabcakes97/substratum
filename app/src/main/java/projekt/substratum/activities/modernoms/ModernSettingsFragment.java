@@ -110,8 +110,8 @@ public class ModernSettingsFragment extends PreferenceFragmentCompat {
         diagnostics.setSummary("Verified identity, native OMS, compiler and overlay inventory");
         icon(diagnostics,R.drawable.foundry_pref_shield);cronch.addPreference(diagnostics);diagnostics.setOnPreferenceClickListener(p->{
             startActivity(new Intent(requireContext(),OmsDiagnosticsActivity.class));return true;});
-        Preference paletteLab=new Preference(requireContext());paletteLab.setTitle("CULR FORGE");
-        paletteLab.setSummary("Local Foundry appearance, device palette readback and signed preview colors");
+        Preference paletteLab=new Preference(requireContext());paletteLab.setTitle("Foundry appearance palette");
+        paletteLab.setSummary("App-only accent and surfaces, separate from the CULR FORGE system palette");
         icon(paletteLab,R.drawable.foundry_crucible);PreferenceCategory appearance=findPreference("foundry_appearance");if(appearance!=null)appearance.addPreference(paletteLab);else cronch.addPreference(paletteLab);paletteLab.setOnPreferenceClickListener(p->{FoundryPaletteEditor.show(requireActivity());return true;});
         Preference fixture=new Preference(requireContext());fixture.setTitle("CRONCH Color Preview kit");fixture.setSummary("Manage the signed preview target and five built-in presets");
         fixture.setIcon(R.drawable.foundry_chicken_badge);fixture.setIconSpaceReserved(true);cronch.addPreference(fixture);fixture.setOnPreferenceClickListener(p->{ThemeCompilerActions.show(requireActivity(),FixtureActions.THEME,FixtureActions.TARGET);return true;});
@@ -221,7 +221,7 @@ public class ModernSettingsFragment extends PreferenceFragmentCompat {
     }
     private void showNotes(){
         new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext()).setTitle("What's new • QA "+projekt.substratum.BuildConfig.VERSION_CODE)
-            .setMessage("• Apply exact selected tone to Foundry app appearance.\n• Compact Manager and Priorities with exact details on demand.\n• CULR FORGE local palette editor and signed preview apply/disable.\n• Left-aligned Settings headings, crisp chicken badges and Hot Dog lore link.\n\nSystem resource policy still applies. Device-test evidence is in the study; QA changes require physical verification.")
+            .setMessage("• Six-destination Foundry navigation and CULR FORGE system palette workspace.\n• System seed/style through the Android palette preference only when compatible, with original-setting restore.\n• Blueprint library for scoped inventory backups.\n• App-local appearance and signed preview remain independent.\n\nSystem resource policy still applies. Device-test evidence is in the study; QA changes require physical verification.")
             .setNeutralButton("Read study",(d,w)->openLink("https://github.com/crabcakes97/substratum/blob/overlay-foundry-modern-qa/docs/CRONCH-OMS-Signature-Lab.md"))
             .setPositiveButton(android.R.string.ok,null).show();
     }

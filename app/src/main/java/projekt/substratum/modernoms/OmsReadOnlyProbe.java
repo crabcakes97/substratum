@@ -83,6 +83,33 @@ public final class OmsReadOnlyProbe {
         } catch(Exception failure){return new Result(-1,"","");}
         finally{if(process!=null)process.destroy();}
     }
+    /** CULR's bounded command uses Android's settings service, not the OMS
+     * toggle planner. Both transports retain exact current-user and setting checks. */
+    public static Result paletteCommand(String request,int user){
+        try(Session ignored=pin()){
+            String[] argv=SystemPalettePolicy.command(request,user);
+            Result identity=run(30,"su","-c","/system/bin/id -u");
+            if(!uidAccepted(identity.code,identity.out))return new Result(-1,"","Palette transport UID not verified");
+            Result bridged=transportCommand(request,null,15);if(bridged!=null)return bridged;
+            String before=SystemPalettePolicy.expected(request);
+            if(before!=null){
+                Result current=run(15,"su","-c","/system/bin/am get-current-user");
+                Result users=run(15,"su","-c","/system/bin/pm list users");
+                Result old=run(15,"su","-c","/system/bin/settings --user 0 get secure "+SystemPalettePolicy.SETTING);
+                if(current.code!=0||!"0".equals(current.out.trim())||users.code!=0||!SystemPalettePolicy.singlePrimaryUser(users.out)||
+                    old.code!=0||!before.equals(SystemPalettePolicy.outputValue(old.out)))return new Result(-1,"","Palette state or user changed");
+            }
+            StringBuilder command=new StringBuilder();
+            for(String arg:argv){if(command.length()>0)command.append(' ');command.append("'").append(arg).append("'");}
+            return run(15,"su","-c",command.toString());
+        }catch(Exception failure){return new Result(-1,"","Palette command unavailable");}
+    }
+    public static Result paletteInventory(int user){
+        try(Session ignored=pin()){if(user!=0)return new Result(-1,"","Unsupported user");return run(15,"su","-c","/system/bin/cmd overlay list --user 0");}
+    }
+    public static Result paletteCategory(String identifier){
+        try(Session ignored=pin()){if(!NativeOverlayPolicy.validId(identifier))return new Result(-1,"","Invalid overlay ID");return run(3,"su","-c","/system/bin/cmd overlay dump --user 0 category "+identifier);}
+    }
     static boolean uidWasRoot(int exit,String stdout){
         return exit==0 && stdout!=null && stdout.trim().equals("0");
     }

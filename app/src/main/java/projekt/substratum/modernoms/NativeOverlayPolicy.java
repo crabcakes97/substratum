@@ -27,6 +27,7 @@ public final class NativeOverlayPolicy {
         if(a.length>=5&&a[0].equals("/system/bin/cmd")&&a[1].equals("overlay")&&a[3].equals("--user")&&a[4].equals(String.valueOf(user))&&!input){
             if(a[2].equals("list")&&(a.length==5||a.length==6&&validPackage(a[5])))return a;
             if(a.length==6&&Arrays.asList("dump","enable","disable").contains(a[2])&&validId(a[5]))return a;
+            if(a.length==7&&a[2].equals("dump")&&a[5].equals("category")&&validId(a[6]))return a;
         }
         if(a.length==9&&a[0].equals("/system/bin/pm")&&a[1].equals("install")&&input){
             try{if(FoundryInstallPlan.install(user,a[6],Integer.parseInt(a[8])).equals(command))return a;}catch(Exception ignored){}

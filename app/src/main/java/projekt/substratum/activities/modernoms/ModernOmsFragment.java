@@ -121,7 +121,7 @@ public final class ModernOmsFragment extends Fragment {
     @Override public View onCreateView(@NonNull LayoutInflater inflater,ViewGroup parent,Bundle state){
         mode=requireArguments().getString("mode","manager");
         setHasOptionsMenu(true);
-        root=inflater.inflate(mode.equals("profiles")?R.layout.profile_fragment:mode.equals("priorities")?R.layout.priority_loader_fragment:R.layout.manager_fragment,parent,false);
+        root=inflater.inflate(mode.equals("profiles")?R.layout.foundry_profile_library:mode.equals("priorities")?R.layout.priority_loader_fragment:R.layout.manager_fragment,parent,false);
         root.setBackgroundColor(FoundryLocalAppearance.color(requireContext(),R.color.foundry_surface));
         if(mode.equals("manager")){
             root.findViewById(R.id.toggle_zone).setVisibility(View.VISIBLE);
@@ -154,6 +154,11 @@ public final class ModernOmsFragment extends Fragment {
             managerFab.hide();
         } else if(mode.equals("profiles")){
             root.findViewById(R.id.scheduled_profiles_card).setVisibility(View.GONE);
+            int ink=FoundryLocalAppearance.color(requireContext(),R.color.foundry_on_surface);
+            for(int id:new int[]{R.id.foundry_profile_title,R.id.foundry_profile_scope,R.id.backup_card_header_label,R.id.backup_card_summary_label,R.id.restore_card_header_label,R.id.restore_card_summary_label,R.id.backup_card_profile_name_entry})
+                ((TextView)root.findViewById(id)).setTextColor(ink);
+            for(int id:new int[]{R.id.backup_card,R.id.restore_card})((androidx.cardview.widget.CardView)root.findViewById(id)).setCardBackgroundColor(FoundryLocalAppearance.color(requireContext(),R.color.foundry_surface_container));
+            for(int id:new int[]{R.id.backup_card_action_button,R.id.restore_card_action_button})FoundryLocalAppearance.button(root.findViewById(id));
             root.findViewById(R.id.restore_card_action_button).setOnClickListener(v->review());
             ((TextView)root.findViewById(R.id.restore_card_action_button)).setText("Review / restore");
             root.findViewById(R.id.restore_card_delete_button).setVisibility(View.VISIBLE);
@@ -165,8 +170,8 @@ public final class ModernOmsFragment extends Fragment {
                     .setNegativeButton(android.R.string.cancel,null).show();});
             populateProfiles(null);
             root.findViewById(R.id.backup_card_action_button).setOnClickListener(v->backup());
-            ((TextView)root.findViewById(R.id.backup_card_summary_label)).setText("Save the current verified inventory locally for comparison.");
-            ((TextView)root.findViewById(R.id.restore_card_summary_label)).setText("Review a saved inventory or restore signed fixture and compiler-owned overlays individually. System overlays remain untouched.");
+            ((TextView)root.findViewById(R.id.backup_card_summary_label)).setText("Save a local snapshot of the current verified inventory.");
+            ((TextView)root.findViewById(R.id.restore_card_summary_label)).setText("Review a snapshot and restore verified owned overlays one at a time. System overlays remain untouched.");
         }
         render();
         // Manager, priorities, and profiles participate in the foreground root lifecycle.
@@ -523,7 +528,10 @@ public final class ModernOmsFragment extends Fragment {
         Spinner spinner=root.findViewById(R.id.restore_card_profile_select_spinner);
         List<String> names=new ArrayList<>(requireContext().getSharedPreferences("cronch_profiles",0).getAll().keySet());
         Collections.sort(names);
-        ArrayAdapter<String> adapter=new ArrayAdapter<>(requireContext(),android.R.layout.simple_spinner_item,names);
+        ArrayAdapter<String> adapter=new ArrayAdapter<String>(requireContext(),android.R.layout.simple_spinner_item,names){
+            @Override public View getView(int position,View convert,android.view.ViewGroup parent){View v=super.getView(position,convert,parent);if(v instanceof TextView)((TextView)v).setTextColor(FoundryLocalAppearance.color(getContext(),R.color.foundry_on_surface));return v;}
+            @Override public View getDropDownView(int position,View convert,android.view.ViewGroup parent){View v=super.getDropDownView(position,convert,parent);if(v instanceof TextView)((TextView)v).setTextColor(FoundryLocalAppearance.color(getContext(),R.color.foundry_on_surface));v.setBackgroundColor(FoundryLocalAppearance.color(getContext(),R.color.foundry_surface));return v;}
+        };
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);spinner.setAdapter(adapter);
         if(preferred!=null&&names.contains(preferred))spinner.setSelection(names.indexOf(preferred));
     }

@@ -9,6 +9,7 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeUnit;
 import projekt.substratum.modernoms.NativeOverlayPolicy;
+import projekt.substratum.modernoms.SystemPalettePolicy;
 
 /** Shizuku UserService, started only through the official user-granted API.
  * The Binder interface accepts the bounded Foundry command grammar, not a shell script. */
@@ -25,7 +26,18 @@ public final class NativeShellService extends IFoundryShell.Stub {
             int uid=Binder.getCallingUid();
             if(uid!=callerUid||callerUid<10000)throw new SecurityException("Unexpected caller identity");
             int user=uid/100000;
-            String[] args=NativeOverlayPolicy.command(command,user,input!=null);
+            String[] args;
+            if(command!=null&&command.startsWith("culr ")){
+                if(input!=null)throw new SecurityException("Palette does not accept input streams");
+                args=SystemPalettePolicy.command(command,user);
+                String expected=SystemPalettePolicy.expected(command);
+                if(expected!=null){
+                    if(!"0".equals(small("/system/bin/am","get-current-user").trim())||
+                        !SystemPalettePolicy.singlePrimaryUser(small("/system/bin/pm","list","users"))||
+                        !expected.equals(SystemPalettePolicy.outputValue(small("/system/bin/settings","--user","0","get","secure",SystemPalettePolicy.SETTING))))
+                        throw new SecurityException("Palette state or user changed");
+                }
+            }else args=NativeOverlayPolicy.command(command,user,input!=null);
             final int expected=input==null?0:Integer.parseInt(args[8]);
             if(timeout<1||timeout>120)throw new IOException("Timeout outside allowed range");
             process=new ProcessBuilder(args).start();
@@ -47,6 +59,13 @@ public final class NativeShellService extends IFoundryShell.Stub {
         }catch(Exception e){result.putString("err",String.valueOf(e.getMessage()));}
         finally{if(process!=null)process.destroy();if(input!=null)try{input.close();}catch(Exception ignored){}}
         return result;
+    }
+    private static String small(String... args)throws Exception{
+        Process p=new ProcessBuilder(args).redirectErrorStream(true).start();
+        try{
+            if(!p.waitFor(5,TimeUnit.SECONDS)||p.exitValue()!=0)throw new IOException("Palette preflight unavailable");
+            return new String(capture(p.getInputStream()),StandardCharsets.UTF_8);
+        }finally{p.destroyForcibly();}
     }
     private static byte[] capture(InputStream in)throws IOException{
         try(InputStream stream=in;ByteArrayOutputStream out=new ByteArrayOutputStream()){

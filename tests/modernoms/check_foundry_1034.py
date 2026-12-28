@@ -8,8 +8,8 @@ assert 'Apply selected tone to Foundry' in editor and 'currentTone.get()' in edi
 assert '.putString("appearance_primary",CronchTonalPalette.hex(pick))' in editor
 assert '.putBoolean("use_local_appearance",true).commit()' in editor and '.putBoolean("use_local_appearance",false).commit()' in editor
 assert '((projekt.substratum.MainActivity)host).applyModernAppearance()' in editor and 'editor[0].dismiss()' in editor
-assert 'paintModernChrome();\n        openModernTab(bottomBar.getSelectedItemId());' in main
-assert 'toolbarColor=custom?primary:surface' in main and 'bottomBar.setItemActiveIndicatorColor' in main
+assert 'paintModernChrome();\n        openModernTab(selectedTab());' in main
+assert 'toolbarColor=custom?primary:surface' in main and 'foundryNavigation.paint()' in main
 assert 'FoundryAppearanceRoles.derive' in local and '(resource>>>24)==0x7f' in local and 'return c.getColor(resource)' in local
 assert 'ColorResourcesOverride' not in local and 'wrapContextIfPossible' not in local
 assert 'FoundryLocalAppearance.color(c,R.color.foundry_primary)' in theme and 'return;' in theme
@@ -24,7 +24,7 @@ assert 'Foundry lore • Hot Dog' in settings and 'https://github.com/crabcakes9
 assert 'Poultry Overlay Engine' in (modern/'OmsDiagnosticsActivity.java').read_text()
 assert 'setLayoutResource(R.layout.foundry_preference_category)' in settings
 assert 'OS and device details' not in settings
-assert 'setTitle("CULR FORGE")' in settings and 'icon(paletteLab,R.drawable.foundry_crucible)' in settings
+assert 'setTitle("Foundry appearance palette")' in settings and 'icon(paletteLab,R.drawable.foundry_crucible)' in settings
 assert '🐔 CRONCH Palette Lab' not in settings and '🐔 CRONCH Color Preview kit' not in settings
 ns='{http://schemas.android.com/apk/res/android}'
 res=root/'app/src/main/res'

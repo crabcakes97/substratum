@@ -6,6 +6,7 @@ import android.content.Context;
 import android.os.Build;
 import java.util.*;
 import projekt.substratum.modernoms.OmsReadOnlyProbe;
+import projekt.substratum.modernoms.LegacyThemeVariants;
 
 /** Original theme-sheet actions backed by an explicitly confirmed native transaction. */
 public final class ThemeCompilerActions {
@@ -93,16 +94,34 @@ public final class ThemeCompilerActions {
                 },"Foundry selected target batch").start();
             }).setNegativeButton(android.R.string.cancel,null).show();
     }
-    /** One consent for the immutable selection and color values; actual compilation stays per target. */
-    public static void compileBatch(Activity host,String theme,Map<String,String> requested,boolean apply,Runnable done){
-        LinkedHashMap<String,String> snapshot=new LinkedHashMap<>(requested);
-        if(snapshot.size()==1){
-            Map.Entry<String,String> only=snapshot.entrySet().iterator().next();
-            compile(host,theme,only.getKey(),only.getValue(),apply,done);return;
+    /** Exact immutable variant selection captured at confirmation, never inferred after consent. */
+    public static final class Request {
+        final String fixtureColor;
+        final LegacyThemeVariants.Selection variants;
+        public Request(String fixtureColor,LegacyThemeVariants.Selection variants){
+            this.fixtureColor=fixtureColor;
+            this.variants=Objects.requireNonNull(variants);
         }
+        String label(){return fixtureColor!=null?fixtureColor:variants.summary();}
+    }
+    public static void compileBatch(Activity host,String theme,Map<String,String> requested,boolean apply,Runnable done){
+        Map<String,Request> typed=new LinkedHashMap<>();
+        for(Map.Entry<String,String> e:requested.entrySet())typed.put(e.getKey(),new Request(e.getValue(),LegacyThemeVariants.Selection.defaults()));
+        compileVariantBatch(host,theme,typed,apply,done);
+    }
+    public static void compileVariantBatch(Activity host,String theme,Map<String,Request> requested,boolean apply,Runnable done){
+        final Map<String,Request> snapshot=Collections.unmodifiableMap(new LinkedHashMap<>(requested));
+        if(snapshot.size()==1){
+            Map.Entry<String,Request> one=snapshot.entrySet().iterator().next();
+            if(one.getValue().fixtureColor!=null&&one.getValue().variants.snapshot().isEmpty()){
+                compile(host,theme,one.getKey(),one.getValue().fixtureColor,apply,done);return;
+            }
+        }
+        LinkedHashMap<String,String> labels=new LinkedHashMap<>();
+        for(Map.Entry<String,Request> e:snapshot.entrySet())labels.put(e.getKey(),e.getValue().label());
         String label=apply?"Compile & apply":"Compile & install";
-        confirmedBatch(host,label,snapshot,
-            "Compile eligible public resources, sign locally and install only the generated overlays through the verified Android backend. "+
+        confirmedBatch(host,label,labels,
+            "Compile only the exact selected compatible public scalar resources. Unsupported options will stop their target rather than fall back to default. Sign locally and install only generated overlays through the verified Android backend. "+
             (apply?"Enable each successfully verified overlay.":"Preserve prior enabled states, or leave new overlays disabled.")+
             " Android retains resource and overlay enforcement. On failure the individual transaction verifies or restores its prior state.",
             (app,target,progress)->compileOne(app,theme,target,snapshot.get(target),apply,progress),done);
@@ -123,9 +142,14 @@ public final class ThemeCompilerActions {
             (app,target,progress)->applyOwned(app,snapshot.get(target),target,enabled),done);
     }
     private static String compileOne(Context app,String theme,String target,String color,boolean apply,FoundryRootTransaction.Progress progress)throws Exception {
+        return compileOne(app,theme,target,new Request(color,LegacyThemeVariants.Selection.defaults()),apply,progress);
+    }
+    private static String compileOne(Context app,String theme,String target,Request request,boolean apply,FoundryRootTransaction.Progress progress)throws Exception {
+        String color=request.fixtureColor;
         if(color!=null&&(!isFixture(theme,target)||!FixtureActions.previewReady(app)))
             throw new java.io.IOException("Install the exact original signed CRONCH fixture first.");
-        Map<String,String> input=color==null?DeviceThemeCompiler.themeResources(app,theme,target):Collections.singletonMap("color/preview_accent",color);
+        if(color!=null&&!request.variants.snapshot().isEmpty())throw new java.io.IOException("Fixture color and legacy variants cannot be combined");
+        Map<String,String> input=color==null?DeviceThemeCompiler.themeResources(app,theme,target,request.variants):Collections.singletonMap("color/preview_accent",color);
         return FoundryRootTransaction.compileAndInstall(app,theme,target,input,apply,progress);
     }
     private static String applyOwned(Context app,String pkg,String target,boolean enabled)throws Exception {
