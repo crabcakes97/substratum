@@ -20,7 +20,7 @@ public class ModernSettingsFragment extends PreferenceFragmentCompat {
     @Override public void onCreatePreferences(Bundle state,String key) {
         setPreferencesFromResource(R.xml.preference_fragment,key);
         Preference about=findPreference("about_substratum");
-        if(about!=null){about.setTitle("Overlay Foundry version");about.setSummary("Overlay Foundry 1028 • CRONCH Labs / crabcakes97");about.setIcon(R.mipmap.foundry_launcher);
+        if(about!=null){about.setTitle("Overlay Foundry version");about.setSummary("Overlay Foundry "+projekt.substratum.BuildConfig.VERSION_CODE+" • CRONCH Labs / crabcakes97");about.setIcon(R.mipmap.foundry_launcher);
             about.setOnPreferenceClickListener(p->{showAbout();return true;});}
         Preference platform=findPreference("system_platform");
         if(platform!=null)platform.setSummary("Android "+Build.VERSION.RELEASE+" / API "+Build.VERSION.SDK_INT+"\n"+Build.MANUFACTURER+" "+Build.MODEL);

@@ -20,6 +20,7 @@ checks={
 'no manual APK installation from generated action':'FoundryRootTransaction.compileAndInstall' in actions and 'Intent.ACTION_VIEW' not in actions,
 'explicit compile/apply confirmation':'setPositiveButton(label' in actions and 'Compile & apply' in actions,
 'bounds PackageManager stream to exact generated id/user/size':'--pkg "+pkg' in plan and ' -S "+size' in plan and ' --user "+user' in plan,
+'Android 16 stdin install uses size and no positional dash':' -S \"+size;' in plan and '+size+\" -\"' not in plan,
 'no install bypass options':all(x not in plan for x in [' -g ',' -d ',' -t ','--force','--disable-verification']),
 'verify exact archive before streaming':'verifyArchive(c,a)' in txn and 'compiled.apkSha.equals(digest(compiled.apk))' in compiler and 'APK v2 signature verification failed' in compiler,
 'verify native target/group and resource-only APK':'FoundryManifestPolicy.verify' in compiler and 'empty(info.requestedPermissions)' in compiler and 'FLAG_HAS_CODE' in compiler,
@@ -30,10 +31,21 @@ checks={
 'older fixture and stage9 preserved':'Older test overlay enabled' in theme and 'org.cronch.generated.o' in probe and 'conflict' in txn,
 'foreground root retained':'ModernOmsFragment.ensureRoot(this)' in main and 'automaticRetryBudget=1' in mgr,
 'settings summary dynamic and original sheet':'getString(R.string.app_theme_text,getString(label))' in settings and 'getString(R.string.grid_size_text,' in settings and 'R.layout.app_theme_sheet_dialog' in settings,
-'separate QA identity and new original icon':'stage11' in gradle and 'versionCode = 1029' in gradle and '@mipmap/foundry_launcher' in manifest and 'Overlay Foundry' in manifest,
+'separate QA identity and new original icon':'stage12' in gradle and 'versionCode = 1030' in gradle and '@mipmap/foundry_launcher' in manifest and 'Overlay Foundry' in manifest,
 'no network permission':'android.permission.INTERNET' not in manifest,
 }
 for k,v in checks.items():assert v,k;print('PASS',k)
+for layout, view in (("manager_fragment.xml", "no_themes_enabled"), ("priority_loader_fragment.xml", "no_themes_installed")):
+    ns="{http://schemas.android.com/apk/res/android}"
+    mascot=next(e for e in ET.parse(root/'app/src/main/res/layout'/layout).iter() if e.get(ns+'id')=='@+id/'+view)
+    assert mascot.tag=='TextView' and mascot.get(ns+'text')=='🐔' and mascot.get(ns+'textSize')=='100sp',layout
+    assert len([e for e in ET.parse(root/'app/src/main/res/layout'/layout).iter() if e.get(ns+'text')=='🐔'])==1,layout
+    nodes=ET.parse(root/'app/src/main/res/layout'/layout)
+    brand=next(e for e in nodes.iter() if e.get(ns+'id')=='@+id/foundry_empty_brand')
+    title=next(e for e in nodes.iter() if e.get(ns+'id')=='@+id/no_themes_title')
+    assert brand.get(ns+'text')=='CRONCH LABS' and float(brand.get(ns+'alpha'))<0.6,layout
+    assert brand.get(ns+'layout_below')=='@+id/'+view and title.get(ns+'layout_below')=='@+id/foundry_empty_brand',layout
+print('PASS single giant system chicken glyph and subtle CRONCH LABS wordmark in each prior drooling empty state')
 for p in (root/'app/src/main/res/mipmap-anydpi-v26').glob('foundry_*.xml'):
  t=ET.parse(p).getroot();assert t.tag=='adaptive-icon' and {c.tag for c in t}=={'foreground','background','monochrome'}
 for p in (root/'app/src/main/res/drawable').glob('foundry_launcher_*.xml'):assert ET.parse(p).getroot().tag=='vector'

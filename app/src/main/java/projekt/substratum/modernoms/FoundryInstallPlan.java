@@ -7,7 +7,10 @@ public final class FoundryInstallPlan {
     public static boolean generated(String id){return id!=null&&id.matches("org\\.cronch\\.foundry1028\\.o[0-9a-f]{24}");}
     public static String install(int user,String pkg,int size){
         require(user,pkg);if(size<=0||size>16*1024*1024)throw new IllegalArgumentException("Unexpected generated APK size");
-        return "/system/bin/pm install -r --user "+user+" --pkg "+pkg+" -S "+size+" -";
+        // AOSP PackageManagerShellCommand.doRunInstall: no positional APK
+        // argument plus -S means read the exact APK size from stdin. A bare
+        // trailing '-' can instead reach makeInstallParams as an unknown option.
+        return "/system/bin/pm install -r --user "+user+" --pkg "+pkg+" -S "+size;
     }
     public static String uninstallNew(int user,String pkg){
         require(user,pkg);return "/system/bin/pm uninstall --user "+user+" "+pkg;

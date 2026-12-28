@@ -4,7 +4,7 @@ A modernization of **Projekt Substratum**, preserving its original application d
 
 ## Modern Android QA
 
-**1029 source QA:** restores the original five-tab/circular-menu workflow with app-local Material You styling and fixes the Android 16 startup crash found in 1028. The conflicting API-27 theme override is removed and the navigation indicator uses explicit color and shape resources. Host/linked-resource verification is not a physical launch test. See [stage11 notes](docs/foundry-stage11.md).
+**1030 source QA:** fixes the Android 16 PackageManager `Unknown option -` error by using the documented size-only stdin install form. 1029's physical launch on a Moto Android 16 confirmed the startup fix and five preset cards; 1030 retains that layout and uses a single giant chicken in the Manager/Priorities empty states. The installer still validates the exact signed resource APK, root grant, package/user and native OMS state. 1030 has a separate QA app identity; ordinary device install/apply testing is pending. See [stage11 notes](docs/foundry-stage11.md).
 
 - Original theme cards and circular action sheet: compile/install/apply, enable, disable, per-target color choices and native Manager.
 - Automatic root verification through the user's normal superuser provider; no root bypass. Root-backed install is limited to an explicitly selected, locally compiled, resource-only and independently signature-verified Overlay Foundry APK, using Android's normal PackageManager and OMS. Android retains overlayable and signature policy enforcement.

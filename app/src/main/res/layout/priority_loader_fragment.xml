@@ -42,20 +42,43 @@
                 android:gravity="center"
                 android:visibility="gone">
 
-                <ImageView
+                <TextView
                     android:id="@+id/no_themes_installed"
                     android:layout_width="130dp"
                     android:layout_height="130dp"
                     android:layout_centerHorizontal="true"
                     android:layout_marginTop="50dp"
+                    android:gravity="center"
                     android:importantForAccessibility="no"
-                    android:src="@drawable/no_priorities_loaded" />
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="🐔"
+                    android:textSize="100sp"
+                    android:autoSizeTextType="uniform"
+                    android:autoSizeMinTextSize="48sp"
+                    android:autoSizeMaxTextSize="100sp"
+                    android:autoSizeStepGranularity="2sp" />
+
+                <TextView
+                    android:id="@+id/foundry_empty_brand"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_below="@+id/no_themes_installed"
+                    android:layout_centerHorizontal="true"
+                    android:alpha="0.48"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
+                    android:importantForAccessibility="no"
+                    android:letterSpacing="0.22"
+                    android:text="CRONCH LABS"
+                    android:textColor="@color/main_screen_card_theme_title"
+                    android:textSize="12sp" />
 
                 <TextView
                     android:id="@+id/no_themes_title"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_below="@+id/no_themes_installed"
+                    android:layout_below="@+id/foundry_empty_brand"
                     android:layout_gravity="center"
                     android:layout_marginStart="15dp"
                     android:layout_marginTop="10dp"

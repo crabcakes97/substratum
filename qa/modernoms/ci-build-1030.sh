@@ -57,19 +57,19 @@ PY
 # New disposable CI QA signing identity. No private signing data is retained.
 export FOUNDRY_EPHEMERAL_PASS
 FOUNDRY_EPHEMERAL_PASS=$(openssl rand -hex 32)
-"$JAVA_HOME/bin/keytool" -genkeypair -keystore "$w/qa.p12" -storetype PKCS12 -alias qa -keyalg RSA -keysize 3072 -validity 3650 -dname 'CN=Overlay Foundry 1029 disposable QA' -storepass:env FOUNDRY_EPHEMERAL_PASS -keypass:env FOUNDRY_EPHEMERAL_PASS >/dev/null 2>&1
+"$JAVA_HOME/bin/keytool" -genkeypair -keystore "$w/qa.p12" -storetype PKCS12 -alias qa -keyalg RSA -keysize 3072 -validity 3650 -dname 'CN=Overlay Foundry 1030 disposable QA' -storepass:env FOUNDRY_EPHEMERAL_PASS -keypass:env FOUNDRY_EPHEMERAL_PASS >/dev/null 2>&1
 "$bt/zipalign" -p -f 4 "$in" "$w/aligned.apk"
 mkdir -p foundry-verified
-out=foundry-verified/Overlay-Foundry-1029-QA-arm64.apk
+out=foundry-verified/Overlay-Foundry-1030-QA-arm64.apk
 "$bt/apksigner" sign --ks "$w/qa.p12" --ks-key-alias qa --ks-pass env:FOUNDRY_EPHEMERAL_PASS --key-pass env:FOUNDRY_EPHEMERAL_PASS --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled false --out "$out" "$w/aligned.apk"
 unset FOUNDRY_EPHEMERAL_PASS
 "$bt/apksigner" verify --verbose --print-certs "$out" | tee foundry-verified/signature.txt
 grep -Fq 'Verified using v2 scheme (APK Signature Scheme v2): true' foundry-verified/signature.txt
 "$bt/zipalign" -c -p 4 "$out"
 "$bt/aapt2" dump badging "$out" | tee foundry-verified/badging.txt
-grep -q "package: name='projekt.substratum.cronchqa.stage11' versionCode='1029'" foundry-verified/badging.txt
+grep -q "package: name='projekt.substratum.cronchqa.stage12' versionCode='1030'" foundry-verified/badging.txt
 # Signing cannot change resources; confirm actual final artifact too.
 python3 tests/modernoms/check_startup_theme.py "$out"
-(cd foundry-verified && sha256sum Overlay-Foundry-1029-QA-arm64.apk > SHA256SUMS)
+(cd foundry-verified && sha256sum Overlay-Foundry-1030-QA-arm64.apk > SHA256SUMS)
 git rev-parse HEAD > foundry-verified/source-commit.txt
 printf '%s\n' 'Signed with new disposable QA certificate; cannot update prior differently signed QA build. Host/linked APK checks only; physical launch remains unverified.' > foundry-verified/QA-NOTES.txt

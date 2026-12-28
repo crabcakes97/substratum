@@ -13,7 +13,11 @@ public final class FoundryTransactionPolicy1028Test {
             check(!FoundryManifestPolicy.verify(bad,ID,TARGET,GROUP,CATEGORY));
         if(args.length>0){String d=new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(args[0])),java.nio.charset.StandardCharsets.UTF_8);check(FoundryManifestPolicy.verify(d,ID,TARGET,GROUP,CATEGORY));}
         String install=FoundryInstallPlan.install(0,ID,4096);
-        check(install.equals("/system/bin/pm install -r --user 0 --pkg "+ID+" -S 4096 -"));
+        // Regression: Android 16 rejects the bare '-' as an unknown option.
+        // Empty positional args (with -S) are the supported stdin install path.
+        check(install.equals("/system/bin/pm install -r --user 0 --pkg "+ID+" -S 4096"));
+        check(!install.endsWith(" -"));
+        check(FoundryInstallPlan.install(10,ID,16777216).equals("/system/bin/pm install -r --user 10 --pkg "+ID+" -S 16777216"));
         check(FoundryInstallPlan.install(10,ID,1024).contains("--user 10"));
         check(!install.contains(" -d ")&&!install.contains(" -g ")&&!install.contains(" -t ")&&!install.contains("--force"));
         check(FoundryInstallPlan.uninstallNew(0,ID).equals("/system/bin/pm uninstall --user 0 "+ID));

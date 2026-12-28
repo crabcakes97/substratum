@@ -37,8 +37,8 @@ android {
         minSdk = 31
         // Read-only modern QA preview; original manifest retained for reference.
         targetSdk = 35
-        versionCode = 1029
-        versionName = "1029"
+        versionCode = 1030
+        versionName = "1030"
         buildConfigField("java.util.Date", "buildTime", "new java.util.Date(${(System.getenv("SOURCE_DATE_EPOCH")?.toLongOrNull() ?: 0L) * 1000L}L)")
         buildConfigField("String", "GIT_HASH", "\"${gitHash()}\"")
 
@@ -63,7 +63,7 @@ android {
     }
     buildTypes {
         getByName("debug") {
-            applicationIdSuffix = ".cronchqa.stage11"
+            applicationIdSuffix = ".cronchqa.stage12"
             versionNameSuffix = "-foundry"
         }
         getByName("release") {
