@@ -24,6 +24,8 @@ public final class FoundryRootTransaction {
         String detail(){String s=output.trim();return "exit "+code+(s.isEmpty()?"":": "+s.substring(0,Math.min(600,s.length())));}
     }
     private static Result rootCommand(String command,byte[] bytes,int timeout)throws Exception{
+        OmsReadOnlyProbe.Result remote=OmsReadOnlyProbe.transportCommand(command,bytes,timeout);
+        if(remote!=null)return new Result(remote.code,remote.out+"\n"+remote.err);
         Process p=new ProcessBuilder("su","-c",command).redirectErrorStream(true).start();
         ByteArrayOutputStream capture=new ByteArrayOutputStream();final boolean[] overflow={false},writeFailed={false};
         Thread reader=new Thread(()->{
@@ -49,7 +51,7 @@ public final class FoundryRootTransaction {
     }
     private static void verifyRoot()throws Exception{
         Result uid=rootCommand("/system/bin/id -u",null,45);
-        if(uid.code!=0||!uid.output.trim().equals("0"))throw new IOException("Root not granted: "+uid.detail());
+        if(!OmsReadOnlyProbe.uidAccepted(uid.code,uid.output))throw new IOException("Backend not authorized: "+uid.detail());
     }
     private static byte[] verifiedBytes(Context c,DeviceThemeCompiler.Compilation a)throws Exception{
         DeviceThemeCompiler.verifyArchive(c,a);
@@ -103,6 +105,7 @@ public final class FoundryRootTransaction {
         }catch(Exception e){return "Rollback not verified: "+e.getMessage();}
     }
     public static synchronized String compileAndInstall(Context c,String theme,String target,Map<String,String> values,boolean apply,Progress progress)throws Exception{
+        try(OmsReadOnlyProbe.Session ignored=OmsReadOnlyProbe.pin()){
         int user=android.os.Process.myUid()/100000;
         verifyRoot();String id=DeviceThemeCompiler.packageFor(theme,target);
         OmsReadOnlyProbe.FoundryStatus state=OmsReadOnlyProbe.foundryStatus(user,id,target);
@@ -127,8 +130,10 @@ public final class FoundryRootTransaction {
             throw new IOException(e.getMessage()+"\n"+restored,e);
         }
     }
+    }
     /** Explicit uninstall of one verified Foundry-owned package only. */
     public static synchronized String uninstallOwned(Context c,String id,String target)throws Exception{
+        try(OmsReadOnlyProbe.Session ignored=OmsReadOnlyProbe.pin()){
         int user=android.os.Process.myUid()/100000;verifyRoot();
         if(!DeviceThemeCompiler.verifiedInstalled(c,id,target))throw new IOException("Only a locally generated and signer-verified Foundry overlay may be uninstalled");
         OmsReadOnlyProbe.FoundryStatus state=OmsReadOnlyProbe.foundryStatus(user,id,target);
@@ -149,4 +154,5 @@ public final class FoundryRootTransaction {
         }
     }
 
+    }
 }

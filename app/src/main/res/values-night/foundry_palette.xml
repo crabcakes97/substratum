@@ -12,4 +12,12 @@
     <color name="foundry_outline">#938A9D</color>
     <color name="foundry_brand">#C59BFF</color>
     <color name="foundry_brand_gold">#FFCC73</color>
+    <color name="foundry_secondary">#D2BFE6</color>
+    <color name="foundry_on_secondary">#352743</color>
+    <color name="foundry_secondary_container">#4D3D5C</color>
+    <color name="foundry_on_secondary_container">#EDDEF8</color>
+    <color name="foundry_tertiary">#F6B8C3</color>
+    <color name="foundry_on_tertiary">#4B252C</color>
+    <color name="foundry_tertiary_container">#653B42</color>
+    <color name="foundry_on_tertiary_container">#FFD9DE</color>
 </resources>

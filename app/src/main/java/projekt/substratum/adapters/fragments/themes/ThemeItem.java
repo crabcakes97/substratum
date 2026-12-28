@@ -22,6 +22,9 @@ public class ThemeItem {
     private Context themeContext;
     /** A curated preview preset is a color selection, not another installed APK. */
     private int fixtureColorIndex=-1;
+    private boolean showcase;
+    public boolean isShowcase(){return showcase;}
+    public void setShowcase(boolean value){showcase=value;}
     public int getFixtureColorIndex(){return fixtureColorIndex;}
     public void setFixtureColorIndex(int index){fixtureColorIndex=index;}
 

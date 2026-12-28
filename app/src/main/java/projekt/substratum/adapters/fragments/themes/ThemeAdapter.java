@@ -73,6 +73,10 @@ public class ThemeAdapter extends RecyclerView.Adapter<ThemeAdapter.ViewHolder> 
         viewHolderBinding.themeCard.setOnClickListener(
                 v -> {
                     if(Build.VERSION.SDK_INT>=31){
+                        if(themeItem.isShowcase()){
+                            if(themeItem.getContext() instanceof android.app.Activity)projekt.substratum.activities.modernoms.FoundryShowcase.show((android.app.Activity)themeItem.getContext());
+                            return;
+                        }
                         if(themeItem.getFixtureColorIndex()>=0&&!projekt.substratum.activities.modernoms.FixtureActions.previewReady(v.getContext())){
                             if(themeItem.getContext() instanceof android.app.Activity){
                                 android.app.Activity host=(android.app.Activity)themeItem.getContext();
@@ -92,6 +96,10 @@ public class ThemeAdapter extends RecyclerView.Adapter<ThemeAdapter.ViewHolder> 
 
         viewHolderBinding.themeCard.setOnLongClickListener(view -> {
             if(Build.VERSION.SDK_INT>=31){
+                if(themeItem.isShowcase()){
+                    new com.google.android.material.dialog.MaterialAlertDialogBuilder(view.getContext()).setTitle("CRONCH Labs Showcase")
+                        .setMessage("Built-in Material You controls. No external theme or system overlay is installed by opening the showcase.").setPositiveButton(android.R.string.ok,null).show();return true;
+                }
                 if(themeItem.getFixtureColorIndex()>=0){
                     new com.google.android.material.dialog.MaterialAlertDialogBuilder(view.getContext()).setTitle(themeItem.getThemeName())
                         .setMessage("CRONCH Labs • QA palette preset. All five colors use the same signed Color Preview target. Does not change system colors.")

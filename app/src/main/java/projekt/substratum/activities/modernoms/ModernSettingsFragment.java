@@ -7,6 +7,9 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import projekt.substratum.modernoms.OmsReadOnlyProbe;
 import android.provider.Settings;
 import android.view.View;
 import androidx.appcompat.app.AppCompatDelegate;
@@ -24,7 +27,7 @@ public class ModernSettingsFragment extends PreferenceFragmentCompat {
             about.setOnPreferenceClickListener(p->{showAbout();return true;});}
         Preference platform=findPreference("system_platform");
         if(platform!=null)platform.setSummary("Android "+Build.VERSION.RELEASE+" / API "+Build.VERSION.SDK_INT+"\n"+Build.MANUFACTURER+" "+Build.MODEL);
-        click("system_status",()->((projekt.substratum.MainActivity)requireActivity()).openManager());
+        click("system_status",()->startActivity(new Intent(requireContext(),OmsDiagnosticsActivity.class)));
         click("manage_notifications",()->startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
             .putExtra(Settings.EXTRA_APP_PACKAGE,requireContext().getPackageName())));
         click("manage_space",()->startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -38,14 +41,22 @@ public class ModernSettingsFragment extends PreferenceFragmentCompat {
             }).show());
         updateGridSummary();
         Preference shizuku=findPreference("about_andromeda");
-        if(shizuku!=null){shizuku.setTitle("Shizuku • Wireless OMS");shizuku.setSummary("Upcoming • Android 11+ wireless debugging");
+        if(shizuku!=null){
+            shizuku.setTitle("Shizuku • Wireless OMS");shizuku.setSummary(ShizukuBridge.status());
             shizuku.setVisible(true);shizuku.setEnabled(true);
-            shizuku.setOnPreferenceClickListener(item->{new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
-                .setTitle("Shizuku • Wireless OMS").setMessage("Feature preview — planned connection through Android wireless debugging and user-approved pairing. Root is the current working transport. Shizuku integration is not yet available.")
-                .setPositiveButton(android.R.string.ok,null).show();return true;});}
-        Preference status=findPreference("system_status");
-        if(status!=null)status.setSummary(getPreferenceManager().getSharedPreferences().getBoolean("root_access",false)?
-            "Root verified in current session":"Root checking / unavailable • retry in Manager");
+            shizuku.setOnPreferenceClickListener(item->{
+                ShizukuBridge.request(requireContext());
+                updateRootStatus();
+                new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+                    .setTitle("Shizuku connection")
+                    .setMessage(ShizukuBridge.status()+"\n\nStart Shizuku using its own app and approved wireless debugging or root session first. Foundry requests its permission through the official API; no Android overlay policy is changed.")
+                    .setPositiveButton("Request / reconnect",(d,w)->{ShizukuBridge.request(requireContext());updateRootStatus();})
+                    .setNeutralButton("System certification",(d,w)->startActivity(new Intent(requireContext(),OmsDiagnosticsActivity.class)))
+                    .setNegativeButton(android.R.string.cancel,null).show();
+                return true;
+            });
+        }
+        updateRootStatus();
         // Original Lite mode is functional: the original theme adapter consults this setting.
         Preference lite=findPreference("lite_mode");
         if(lite!=null){lite.setEnabled(true);lite.setSummary("Reduce theme card animation and effects");}
@@ -61,14 +72,31 @@ public class ModernSettingsFragment extends PreferenceFragmentCompat {
         }
         PreferenceCategory cronch=new PreferenceCategory(requireContext());cronch.setTitle("CRONCH Labs");
         getPreferenceScreen().addPreference(cronch);
-        SwitchPreferenceCompat inventory=new SwitchPreferenceCompat(requireContext());
-        inventory.setKey("cronch_all_overlays");inventory.setTitle("Show system overlay inventory");
-        inventory.setSummary("Include OEM, Material You and carrier overlays in Manager for inspection");
-        inventory.setDefaultValue(false);cronch.addPreference(inventory);
-        Preference diagnostics=new Preference(requireContext());diagnostics.setTitle("OMS compatibility & root");
-        diagnostics.setSummary("Service, help, list and root checks");
+        PreferenceCategory automation=findPreference("foundry_automation");
+        if(automation!=null){
+            SwitchPreferenceCompat refresh=new SwitchPreferenceCompat(requireContext());
+            refresh.setKey("cronch_cert_auto_refresh");refresh.setTitle("Refresh certification on return");
+            refresh.setSummary("Run another read-only inventory scan when returning to certification. Never applies overlays or requests privilege in the background.");
+            refresh.setDefaultValue(false);automation.addPreference(refresh);
+        }
+        PreferenceCategory user=findPreference("foundry_user_prefs");
+        if(user!=null){
+            SwitchPreferenceCompat inventory=new SwitchPreferenceCompat(requireContext());
+            inventory.setKey("cronch_all_overlays");inventory.setTitle("Show system overlay inventory");
+            inventory.setSummary("Include OEM, Material You and carrier overlay entries in Manager. Android still decides which individual changes are permitted.");
+            inventory.setDefaultValue(false);user.addPreference(inventory);
+            SwitchPreferenceCompat details=new SwitchPreferenceCompat(requireContext());
+            details.setKey("cronch_cert_show_details");details.setTitle("Detailed certification inventory");
+            details.setSummary("Include individual overlay identifiers and targets on the certification page.");
+            details.setDefaultValue(true);user.addPreference(details);
+        }
+        Preference diagnostics=new Preference(requireContext());diagnostics.setTitle("System certification & engine");
+        diagnostics.setSummary("Verified identity, native OMS, compiler and overlay inventory");
         cronch.addPreference(diagnostics);diagnostics.setOnPreferenceClickListener(p->{
             startActivity(new Intent(requireContext(),OmsDiagnosticsActivity.class));return true;});
+        Preference showcase=new Preference(requireContext());showcase.setTitle("🐔 CRONCH Labs Showcase");
+        showcase.setSummary("Interactive on-device Material You gallery and the real signed preview kit");
+        cronch.addPreference(showcase);showcase.setOnPreferenceClickListener(p->{FoundryShowcase.show(requireActivity());return true;});
         Preference fixture=new Preference(requireContext());fixture.setTitle("CRONCH Color Preview kit");fixture.setSummary("Manage the signed preview target and five built-in presets");
         cronch.addPreference(fixture);fixture.setOnPreferenceClickListener(p->{ThemeCompilerActions.show(requireActivity(),FixtureActions.THEME,FixtureActions.TARGET);return true;});
         Preference install=new Preference(requireContext());install.setTitle("Install theme / overlay APK");
@@ -104,18 +132,23 @@ public class ModernSettingsFragment extends PreferenceFragmentCompat {
         getPreferenceManager().getSharedPreferences().edit().putString("app_theme",mode).apply();
         updateThemeSummary();sheet.dismiss();AppCompatDelegate.setDefaultNightMode(delegate);
     }
+    private final Handler statusHandler=new Handler(Looper.getMainLooper());
+    private final Runnable tick=new Runnable(){@Override public void run(){if(isAdded()&&isResumed()){updateRootStatus();statusHandler.postDelayed(this,1000);}}};
     private void updateRootStatus(){
+        Preference shizuku=findPreference("about_andromeda");if(shizuku!=null)shizuku.setSummary(ShizukuBridge.status());
         Preference status=findPreference("system_status");
         if(status!=null)status.setSummary(ModernOmsFragment.hasVerifiedRoot()?
-            (ModernOmsFragment.hasVerifiedOms()?"Root verified • OMS available":"Root verified • checking OMS"):
-            "Root checking / unavailable • retry in Manager");
+            (OmsReadOnlyProbe.backend()+(ModernOmsFragment.hasVerifiedOms()?" • OMS available":" • checking OMS")):
+            (ShizukuBridge.connected()?"Shizuku connected • verify OMS":"Backend not verified • open certification"));
     }
     @Override public void onResume(){
         super.onResume();
         if(getPreferenceManager().getSharedPreferences()!=null)getPreferenceManager().getSharedPreferences().registerOnSharedPreferenceChangeListener(rootListener);
         updateRootStatus();updateThemeSummary();updateGridSummary();
+        statusHandler.removeCallbacks(tick);statusHandler.postDelayed(tick,1000);
     }
     @Override public void onPause(){
+        statusHandler.removeCallbacks(tick);
         if(getPreferenceManager().getSharedPreferences()!=null)getPreferenceManager().getSharedPreferences().unregisterOnSharedPreferenceChangeListener(rootListener);
         super.onPause();
     }
@@ -124,7 +157,7 @@ public class ModernSettingsFragment extends PreferenceFragmentCompat {
     }
     private void showNotes(){
         new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext()).setTitle("CRONCH Labs 🐔")
-            .setMessage("Material You app-side dynamic colors, rounded theme cards and compact artwork, original navigation and circular theme menu, and one-confirmation native install/apply for locally compiled overlays. Five presets use the same controlled preview target. Build 1026 physically compiled, signed, installed, enabled and disabled blue, pink and green on Moto Android 16; this new automatic transaction still requires device validation.\n\n"
+            .setMessage("Material You app-side dynamic colors, rounded theme cards and compact artwork, original navigation and circular theme menu, and one-confirmation native install/apply for locally compiled overlays. Five presets use the same controlled preview target. Build 1030 physically compiled, signed, installed, applied and restored the tested colors on Moto Android 16. Shizuku and this build’s expanded controls require device validation.\n\n"
               +"Original Projekt Substratum developers, Layers contributors and translators retained. Modernization by CRONCH Labs / crabcakes97. GPL-3.0-or-later.\n\n"
               +"System theme policy remains enforced. Legacy Andromeda, Sungstratum and Interfacer automation is not used. General legacy formats remain in development; modern public scalar values can use the on-device compiler.")
             .setPositiveButton(android.R.string.ok,null).show();

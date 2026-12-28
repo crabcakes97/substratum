@@ -88,6 +88,11 @@ public class ThemeFragment extends Fragment {
             String[] colors=projekt.substratum.activities.modernoms.ThemeCompilerActions.COLOR_VALUES;
             boolean ready=projekt.substratum.activities.modernoms.FixtureActions.previewReady(context);
             String query=MainActivity.userInput==null?"":MainActivity.userInput.toLowerCase(java.util.Locale.ROOT).trim();
+            if(query.isEmpty()||"cronch labs showcase material you poultry".contains(query)){
+                ThemeItem showcase=new ThemeItem();showcase.setThemeName("CRONCH Labs Showcase");
+                showcase.setThemeAuthor("Built-in • Live Material You controls");showcase.setThemePackage(context.getPackageName());
+                showcase.setShowcase(true);showcase.setThemeDrawable(context.getDrawable(R.drawable.foundry_showcase_art));showcase.setContext(context);themes.add(showcase);
+            }
             for(int n=0;n<names.length;n++){
                 if(!query.isEmpty()&&!names[n].toLowerCase(java.util.Locale.ROOT).contains(query)&&!"color preview cronch labs".contains(query))continue;
                 ThemeItem card=new ThemeItem();card.setThemeName(names[n]);card.setThemeAuthor(ready?"Color Preview • "+colors[n]+" • preset":"Color Preview • setup required");

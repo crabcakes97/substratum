@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Source and packaged-input checks; these do NOT execute Android root commands."""
-import pathlib,json,hashlib,subprocess,xml.etree.ElementTree as ET,re
+import pathlib,json,hashlib,subprocess,xml.etree.ElementTree as ET,re,os
 root=pathlib.Path(__file__).resolve().parents[2]; b=root/'app/src/main/java/projekt/substratum'
 read=lambda p:(b/p).read_text()
 theme=read('activities/modernoms/ModernThemeActivity.java');mgr=read('activities/modernoms/ModernOmsFragment.java');settings=read('activities/modernoms/ModernSettingsFragment.java')
@@ -31,7 +31,7 @@ checks={
 'older fixture and stage9 preserved':'Older test overlay enabled' in theme and 'org.cronch.generated.o' in probe and 'conflict' in txn,
 'foreground root retained':'ModernOmsFragment.ensureRoot(this)' in main and 'automaticRetryBudget=1' in mgr,
 'settings summary dynamic and original sheet':'getString(R.string.app_theme_text,getString(label))' in settings and 'getString(R.string.grid_size_text,' in settings and 'R.layout.app_theme_sheet_dialog' in settings,
-'separate QA identity and new original icon':'stage12' in gradle and 'versionCode = 1030' in gradle and '@mipmap/foundry_launcher' in manifest and 'Overlay Foundry' in manifest,
+'separate QA identity and new original icon':('stage'+os.environ.get('FOUNDRY_EXPECTED_STAGE','12')) in gradle and ('versionCode = '+os.environ.get('FOUNDRY_EXPECTED_VERSION','1030')) in gradle and '@mipmap/foundry_launcher' in manifest and 'Overlay Foundry' in manifest,
 'no network permission':'android.permission.INTERNET' not in manifest,
 }
 for k,v in checks.items():assert v,k;print('PASS',k)

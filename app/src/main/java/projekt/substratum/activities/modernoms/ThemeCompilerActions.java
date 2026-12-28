@@ -2,6 +2,7 @@
 package projekt.substratum.activities.modernoms;
 import android.app.*;
 import android.content.Intent;
+import android.content.Context;
 import android.os.Build;
 import java.util.*;
 import projekt.substratum.modernoms.OmsReadOnlyProbe;
@@ -31,25 +32,129 @@ public final class ThemeCompilerActions {
     }
     public static void openPreview(Activity host,String target){
         Intent launch=host.getPackageManager().getLaunchIntentForPackage(target);
-        if(launch==null)message(host,"Preview unavailable","Install the original signed test fixture first.",null);else host.startActivity(launch);
+        if(launch==null)message(host,"Preview unavailable","Install the selected target or open it from Android if it has no launch activity.",null);else host.startActivity(launch);
+    }
+    private static final java.util.concurrent.atomic.AtomicBoolean BATCH_ACTIVE=new java.util.concurrent.atomic.AtomicBoolean();
+    private interface BatchStep { String execute(String target)throws Exception; }
+    private interface BatchWork {
+        String execute(Context app,String target,FoundryRootTransaction.Progress progress)throws Exception;
+    }
+    private static final class BatchOutcome {
+        final String report;final int ok,total;
+        BatchOutcome(String report,int ok,int total){this.report=report;this.ok=ok;this.total=total;}
+    }
+    /** Serial, explicitly selected target operations. Continue on per-target errors;
+     * the lower layer verifies the actual native state and handles that target's rollback. */
+    private static BatchOutcome runSelected(List<String> targets,BatchStep step){
+        int ok=0;StringBuilder report=new StringBuilder();
+        for(String target:targets){
+            String outcome;
+            try{outcome="OK: "+step.execute(target);ok++;}
+            catch(Exception e){outcome="STOPPED: "+error(e);}
+            report.append(target).append("\n").append(outcome).append("\n\n");
+        }
+        return new BatchOutcome(report.toString(),ok,targets.size());
+    }
+    private static void confirmedBatch(Activity host,String label,LinkedHashMap<String,String> targets,String details,BatchWork work,Runnable done){
+        if(targets.isEmpty()){message(host,"No selected targets","Select one or more theme targets.",done);return;}
+        final List<String> snapshot=Collections.unmodifiableList(new ArrayList<>(targets.keySet()));
+        StringBuilder confirmation=new StringBuilder(details).append("\n\nSelected targets:");
+        for(String target:snapshot){
+            confirmation.append("\n• ").append(target);
+            if(targets.get(target)!=null)confirmation.append(" • ").append(targets.get(target));
+        }
+        confirmation.append("\n\nEach target is checked independently. A rejected target is reported; other successful targets remain as requested. No other overlay is selected.");
+        new AlertDialog.Builder(host).setTitle(label+" • "+snapshot.size()+" target(s)?")
+            .setMessage(confirmation.toString()).setPositiveButton(label,(d,w)->{
+                if(!BATCH_ACTIVE.compareAndSet(false,true)){message(host,"Batch busy","Wait for the current Foundry batch to finish.",null);return;}
+                ProgressDialog progress=new ProgressDialog(host);progress.setMessage("Preparing selected targets…");progress.setCancelable(false);progress.show();
+                Context app=host.getApplicationContext();
+                new Thread(()->{
+                    final BatchOutcome result;
+                    try{
+                        int[] index={0};
+                        // Coordinate with existing synchronized compiler/install/uninstall paths.
+                        synchronized(FoundryRootTransaction.class){
+                            result=runSelected(snapshot,target->{
+                                int current=++index[0];String title=current+"/"+snapshot.size()+" • "+target;
+                                FoundryRootTransaction.Progress update=step->host.runOnUiThread(()->{
+                                    if(!host.isFinishing()&&!host.isDestroyed())progress.setMessage(title+"\n"+step);
+                                });
+                                update.update("Verifying target and native backend…");
+                                return work.execute(app,target,update);
+                            });
+                        }
+                    }finally{BATCH_ACTIVE.set(false);}
+                    host.runOnUiThread(()->{
+                        if(host.isFinishing()||host.isDestroyed())return;
+                        progress.dismiss();if(done!=null)done.run();
+                        message(host,label+" • "+result.ok+"/"+result.total+" completed",result.report,null);
+                    });
+                },"Foundry selected target batch").start();
+            }).setNegativeButton(android.R.string.cancel,null).show();
+    }
+    /** One consent for the immutable selection and color values; actual compilation stays per target. */
+    public static void compileBatch(Activity host,String theme,Map<String,String> requested,boolean apply,Runnable done){
+        LinkedHashMap<String,String> snapshot=new LinkedHashMap<>(requested);
+        if(snapshot.size()==1){
+            Map.Entry<String,String> only=snapshot.entrySet().iterator().next();
+            compile(host,theme,only.getKey(),only.getValue(),apply,done);return;
+        }
+        String label=apply?"Compile & apply":"Compile & install";
+        confirmedBatch(host,label,snapshot,
+            "Compile eligible public resources, sign locally and install only the generated overlays through the verified Android backend. "+
+            (apply?"Enable each successfully verified overlay.":"Preserve prior enabled states, or leave new overlays disabled.")+
+            " Android retains resource and overlay enforcement. On failure the individual transaction verifies or restores its prior state.",
+            (app,target,progress)->compileOne(app,theme,target,snapshot.get(target),apply,progress),done);
+    }
+    /** Batch enable/disable only overlays verified against our calculated exact package and local record. */
+    public static void applyBatch(Activity host,String theme,List<String> requested,boolean enabled,Runnable done){
+        LinkedHashMap<String,String> snapshot=new LinkedHashMap<>();
+        for(String target:requested){
+            try{snapshot.put(target,DeviceThemeCompiler.packageFor(theme,target));}
+            catch(Exception e){message(host,"Overlay unavailable",error(e),done);return;}
+        }
+        if(snapshot.size()==1){
+            Map.Entry<String,String> only=snapshot.entrySet().iterator().next();
+            apply(host,only.getValue(),only.getKey(),enabled,done);return;
+        }
+        confirmedBatch(host,enabled?"Enable selected":"Disable selected",snapshot,
+            "Change only these signer- and record-verified Foundry overlays. Native OMS retains its policy checks; no system, OEM, exclusive or unrelated overlay commands.",
+            (app,target,progress)->applyOwned(app,snapshot.get(target),target,enabled),done);
+    }
+    private static String compileOne(Context app,String theme,String target,String color,boolean apply,FoundryRootTransaction.Progress progress)throws Exception {
+        if(color!=null&&(!isFixture(theme,target)||!FixtureActions.previewReady(app)))
+            throw new java.io.IOException("Install the exact original signed CRONCH fixture first.");
+        Map<String,String> input=color==null?DeviceThemeCompiler.themeResources(app,theme,target):Collections.singletonMap("color/preview_accent",color);
+        return FoundryRootTransaction.compileAndInstall(app,theme,target,input,apply,progress);
+    }
+    private static String applyOwned(Context app,String pkg,String target,boolean enabled)throws Exception {
+        synchronized(FoundryRootTransaction.class){
+            if(!DeviceThemeCompiler.verifiedInstalled(app,pkg,target))throw new java.io.IOException("Overlay not installed or signer/local record changed; compile this target first");
+            int user=android.os.Process.myUid()/100000;
+            OmsReadOnlyProbe.FoundryStatus state=OmsReadOnlyProbe.foundryStatus(user,pkg,target);
+            if(enabled&&state.conflict!=null)throw new java.io.IOException(state.conflict);
+            String result=OmsReadOnlyProbe.setGenerated(Build.VERSION.SDK_INT,user,pkg,target,enabled);
+            if(!result.equals("Verified OMS state: "+(enabled?"ENABLED":"DISABLED")))throw new java.io.IOException(result);
+            return result;
+        }
     }
     public static void compile(Activity host,String theme,String target,String color,boolean apply,Runnable done){
         if(color!=null&&(!isFixture(theme,target)||!FixtureActions.previewReady(host))){message(host,"Install the preview","Install the exact original signed CRONCH fixture first.",done);return;}
         String label=apply?"Compile & apply":"Compile & install";
         new AlertDialog.Builder(host).setTitle(label+"?")
             .setMessage("Overlay Foundry will compile "+(color==null?"the selected theme's eligible public resources":color)+" for "+target+
-                ", sign locally, and use Android's package manager through your granted root session to install only the generated overlay. "+
+                ", sign locally, and use Android's package manager through your granted backend session to install only the generated overlay. "+
                 (apply?"It then enables the verified overlay.":"It preserves the prior enable state, or leaves a new overlay disabled.")+
                 " Android still checks overlay permissions. If application fails, Foundry verifies or restores the previous overlay state.")
             .setPositiveButton(label,(d,w)->compileNow(host,theme,target,color,apply,done))
             .setNegativeButton(android.R.string.cancel,null).show();
     }
     private static void compileNow(Activity host,String theme,String target,String color,boolean apply,Runnable done){
-        ProgressDialog progress=new ProgressDialog(host);progress.setMessage("Verifying root and selected target…");progress.setCancelable(false);progress.show();
+        ProgressDialog progress=new ProgressDialog(host);progress.setMessage("Verifying backend and selected target…");progress.setCancelable(false);progress.show();
         new Thread(()->{
             try{
-                Map<String,String> input=color==null?DeviceThemeCompiler.themeResources(host,theme,target):Collections.singletonMap("color/preview_accent",color);
-                String result=FoundryRootTransaction.compileAndInstall(host.getApplicationContext(),theme,target,input,apply,
+                String result=compileOne(host.getApplicationContext(),theme,target,color,apply,
                     step->host.runOnUiThread(()->{if(!host.isFinishing()&&!host.isDestroyed())progress.setMessage(step);}));
                 host.runOnUiThread(()->{if(host.isFinishing()||host.isDestroyed())return;progress.dismiss();
                     if(done!=null)done.run();
@@ -72,11 +177,7 @@ public final class ThemeCompilerActions {
                 new Thread(()->{
                     String result;
                     try{
-                        if(!DeviceThemeCompiler.verifiedInstalled(host,pkg,target))throw new java.io.IOException("Signer or local record changed");
-                        int user=android.os.Process.myUid()/100000;
-                        OmsReadOnlyProbe.FoundryStatus state=OmsReadOnlyProbe.foundryStatus(user,pkg,target);
-                        if(enabled&&state.conflict!=null)throw new java.io.IOException(state.conflict);
-                        result=OmsReadOnlyProbe.setGenerated(Build.VERSION.SDK_INT,user,pkg,target,enabled);
+                        result=applyOwned(host.getApplicationContext(),pkg,target,enabled);
                     }catch(Exception ex){result=error(ex);}
                     final String answer=result;
                     host.runOnUiThread(()->{if(host.isFinishing()||host.isDestroyed())return;progress.dismiss();if(done!=null)done.run();message(host,"Overlay result",answer,null);});

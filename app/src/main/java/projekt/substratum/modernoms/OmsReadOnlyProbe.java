@@ -12,9 +12,9 @@ import java.util.concurrent.TimeUnit;
 public final class OmsReadOnlyProbe {
     private OmsReadOnlyProbe() {}
     private static final int MAX_OUTPUT=262144;
-    private static final class Result {
-        final int code; final String out, err;
-        Result(int code,String out,String err){this.code=code;this.out=out;this.err=err;}
+    public static final class Result {
+        public final int code; public final String out, err;
+        public Result(int code,String out,String err){this.code=code;this.out=out;this.err=err;}
         String diagnosis(){
             if(code==0)return "exit 0";
             if(code==-1)return "execution timed out, unavailable, or output limit";
@@ -48,9 +48,30 @@ public final class OmsReadOnlyProbe {
         }
         String value(){return new String(out.toByteArray(),StandardCharsets.UTF_8);}
     }
+    public interface Transport { Result execute(String command,byte[] input,int seconds) throws Exception; int uid(); }
+    private static volatile Transport transport;
+    public static void setTransport(Transport value){transport=value;}
+    private static final ThreadLocal<Session> session=new ThreadLocal<>();
+    /** Capture the selected transport for a complete request; loss is a failure,
+     * not an implicit retry under a stronger or different identity. */
+    public static final class Session implements AutoCloseable {
+        private final Session outer;
+        private final Transport captured;
+        private Session(){outer=session.get();captured=outer==null?transport:outer.captured;session.set(this);}
+        @Override public void close(){if(outer==null)session.remove();else session.set(outer);}
+    }
+    public static Session pin(){return new Session();}
+    private static Transport selected(){Session active=session.get();return active==null?transport:active.captured;}
+    public static boolean shellTransport(){Transport t=selected();return t!=null&&t.uid()==2000;}
+    public static String backend(){Transport t=selected();return t==null?"Root (su)":t.uid()==2000?"Shizuku (shell 2000)":"Shizuku (root 0)";}
+    public static Result transportCommand(String command,byte[] input,int seconds) throws Exception {
+        Transport t=selected();if(t!=transport)throw new java.io.IOException("Backend changed; start a new verified operation");if(t==null)return null;return t.execute(command,input,seconds);
+    }
+    public static boolean uidAccepted(int exit,String value){Transport t=selected();int expected=t==null?0:t.uid();return (expected==0||expected==2000)&&exit==0&&value!=null&&value.trim().equals(String.valueOf(expected));}
     private static Result run(int seconds,String... args) {
         Process process=null;
         try {
+            if(args.length==3&&args[0].equals("su")&&args[1].equals("-c")){Result bridged=transportCommand(args[2],null,seconds);if(bridged!=null)return bridged;}
             process=new ProcessBuilder(args).start();
             Capture stdout=new Capture(process.getInputStream()),stderr=new Capture(process.getErrorStream());
             stdout.start();stderr.start();
@@ -69,15 +90,16 @@ public final class OmsReadOnlyProbe {
     public static Snapshot scan(int sdk,int user,boolean explicitlyRequestRoot){
         return scan(sdk,user,explicitlyRequestRoot,null);
     }
-    public static Snapshot scan(int sdk,int user,boolean explicitlyRequestRoot,RootObserver observer){
+    public static Snapshot scan(int sdk,int user,boolean explicitlyRequestRoot,RootObserver observer){try(Session ignored=pin()){return scanPinned(sdk,user,explicitlyRequestRoot,observer);}}
+    private static Snapshot scanPinned(int sdk,int user,boolean explicitlyRequestRoot,RootObserver observer){
         if(user<0||sdk<31||sdk>37)return new Snapshot(
             OmsCapabilities.fromHelp(sdk,false,-1,null),Collections.emptyList(),"Version not in QA matrix",false);
         boolean root=false;
         String rootStatus="Root: not requested";
         if(explicitlyRequestRoot){
             Result id=run(45,"su","-c","/system/bin/id -u");
-            root=uidWasRoot(id.code,id.out);
-            rootStatus="Root UID: "+(root?"verified 0":("not verified ("+id.diagnosis()+")"));
+            root=uidAccepted(id.code,id.out);
+            rootStatus="Backend UID: "+(root?"verified "+id.out.trim():("not verified ("+id.diagnosis()+")"));
             if(observer!=null)observer.checked(root,rootStatus);
             if(!root)return new Snapshot(OmsCapabilities.fromHelp(sdk,false,-1,null),Collections.emptyList(),rootStatus,false);
         }
@@ -113,14 +135,15 @@ public final class OmsReadOnlyProbe {
     }
     /** Only local compiler-generated ordinary RROs. Caller must verify installed
      * signature and private journal before entry. Android still enforces idmap policy. */
-    public static String setGenerated(int sdk,int user,String pkg,String target,boolean enabled){
+    public static String setGenerated(int sdk,int user,String pkg,String target,boolean enabled){try(Session ignored=pin()){return setGeneratedPinned(sdk,user,pkg,target,enabled);}}
+    private static String setGeneratedPinned(int sdk,int user,String pkg,String target,boolean enabled){
         if(user<0||sdk<31||sdk>37||pkg==null||!FoundryInstallPlan.generated(pkg)
                 ||target==null||!target.matches("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")
                 ||target.equals("com.android.systemui")||target.equals("com.android.settings"))return "Ineligible overlay";
         // Help text is diagnostic, not authorization. Verify UID and only
         // the target's real native inventory rather than unrelated OEM rows.
         Result identity=run(45,"su","-c","/system/bin/id -u");
-        if(!uidWasRoot(identity.code,identity.out))return "Root UID not verified: "+identity.diagnosis();
+        if(!uidAccepted(identity.code,identity.out))return "Root UID not verified: "+identity.diagnosis();
         Result listed=targetedList(user,target);
         if(listed.code!=0)return "Native overlay list did not succeed: "+listed.diagnosis()+" "+brief(listed.err);
         OmsInventory.Entry entry=findTargeted(listed,pkg,target,user);
@@ -144,17 +167,61 @@ public final class OmsReadOnlyProbe {
         String detail=(cmd.code==0?"requested state did not verify":cmd.diagnosis()+" "+brief(cmd.err));
         return verified!=null&&verified.state==(old?OmsInventory.State.ENABLED:OmsInventory.State.DISABLED)?"Native OMS: "+detail+"; prior state confirmed":"Native state not verified: "+detail+"; inspect Manager";
     }
+    private static OmsInventory.Entry nativeExact(Result result,OmsInventory.Entry requested){
+        if(result==null||result.code!=0)return null;
+        OmsInventory.Entry found=null;
+        for(OmsInventory.Entry e:OmsInventory.parse(requested.user,result.code,result.out))
+            if(e.user==requested.user&&e.target.equals(requested.target)&&e.identifier().equals(requested.identifier())){if(found!=null)return null;found=e;}
+        return found;
+    }
+    /** Individual user-confirmed native mutation; no policy modification, no exclusive toggles. */
+    public static String inspectNative(int sdk,OmsInventory.Entry selected){
+        try(Session ignored=pin()){
+            if(sdk<31||sdk>37||selected==null||!NativeOverlayPolicy.validId(selected.identifier())||!NativeOverlayPolicy.validPackage(selected.target)||selected.user<0||selected.state==OmsInventory.State.UNKNOWN)return "Overlay is not mapped";
+            Result id=run(45,"su","-c","/system/bin/id -u");if(!uidAccepted(id.code,id.out))return "Backend unavailable";
+            OmsInventory.Entry found=nativeExact(targetedList(selected.user,selected.target),selected);
+            if(found==null||found.state!=selected.state)return "Overlay state changed; refresh before trying again";
+            Result dump=run(15,"su","-c","/system/bin/cmd overlay dump --user "+found.user+" "+found.identifier());
+            return dump.code==0?NativeOverlayPolicy.check(dump.out,found):"Native dump failed: "+dump.diagnosis();
+        }
+    }
+    public static String setNative(int sdk,OmsInventory.Entry selected,boolean enabled){try(Session ignored=pin()){return setNativePinned(sdk,selected,enabled);}}
+    private static String setNativePinned(int sdk,OmsInventory.Entry selected,boolean enabled){
+        if(sdk<31||sdk>37||selected==null||!NativeOverlayPolicy.validId(selected.identifier())||!NativeOverlayPolicy.validPackage(selected.target)||selected.user<0||selected.state==OmsInventory.State.UNKNOWN)return "Overlay not eligible";
+        Result id=run(45,"su","-c","/system/bin/id -u");if(!uidAccepted(id.code,id.out))return "Backend unavailable: "+id.diagnosis();
+        OmsInventory.Entry old=nativeExact(targetedList(selected.user,selected.target),selected);
+        if(old==null||old.state!=selected.state)return "Overlay state changed; refresh before trying again";
+        String prefix="/system/bin/cmd overlay ";
+        Result dump=run(15,"su","-c",prefix+"dump --user "+old.user+" "+old.identifier());
+        String failure=dump.code==0?NativeOverlayPolicy.check(dump.out,old):dump.diagnosis();
+        if(failure!=null)return failure;
+        if((old.state==OmsInventory.State.ENABLED)==enabled)return "Verified OMS state: "+old.state;
+        Result r=run(15,"su","-c",prefix+(enabled?"enable":"disable")+" --user "+old.user+" "+old.identifier());
+        OmsInventory.Entry after=nativeExact(targetedList(old.user,old.target),old);
+        if(r.code==0&&after!=null&&after.state==(enabled?OmsInventory.State.ENABLED:OmsInventory.State.DISABLED)){
+            Result verifiedDump=run(15,"su","-c",prefix+"dump --user "+after.user+" "+after.identifier());
+            if(verifiedDump.code==0&&NativeOverlayPolicy.check(verifiedDump.out,after)==null)return "Verified OMS state: "+after.state;
+        }
+        if(after!=null&&after.state!=OmsInventory.State.UNKNOWN&&after.state!=old.state){
+            Result currentDump=run(15,"su","-c",prefix+"dump --user "+after.user+" "+after.identifier());
+            if(currentDump.code!=0||NativeOverlayPolicy.check(currentDump.out,after)!=null)return "Native state uncertain; saved prior state retained; refresh Manager";
+            run(15,"su","-c",prefix+(old.state==OmsInventory.State.ENABLED?"enable":"disable")+" --user "+old.user+" "+old.identifier());
+            after=nativeExact(targetedList(old.user,old.target),old);
+        }
+        return "Native OMS did not verify request: "+r.diagnosis()+" "+brief(r.err)+(after!=null&&after.state==old.state?"; previous state retained":"; refresh Manager");
+    }
     public static final class FoundryStatus {
         public final boolean exists,enabled;public final String conflict;
         FoundryStatus(boolean exists,boolean enabled,String conflict){this.exists=exists;this.enabled=enabled;this.conflict=conflict;}
     }
     /** Inspect exact generated target before a transaction; do not alter older
      * fixtures or overlays installed by another app identity. */
-    public static FoundryStatus foundryStatus(int user,String pkg,String target)throws java.io.IOException{
+    public static FoundryStatus foundryStatus(int user,String pkg,String target)throws java.io.IOException{try(Session ignored=pin()){return foundryStatusPinned(user,pkg,target);}}
+    private static FoundryStatus foundryStatusPinned(int user,String pkg,String target)throws java.io.IOException{
         if(user<0||!FoundryInstallPlan.generated(pkg)||target==null||!target.matches("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")
             ||target.equals("com.android.systemui")||target.equals("com.android.settings"))throw new java.io.IOException("Ineligible compiler target");
         Result root=run(45,"su","-c","/system/bin/id -u");
-        if(!uidWasRoot(root.code,root.out))throw new java.io.IOException("Root UID not verified: "+root.diagnosis());
+        if(!uidAccepted(root.code,root.out))throw new java.io.IOException("Root UID not verified: "+root.diagnosis());
         Result listed=targetedList(user,target);
         if(listed.code!=0)throw new java.io.IOException("Target OMS inventory failed: "+listed.diagnosis());
         java.util.List<OmsInventory.Entry> entries=OmsInventory.parse(user,listed.code,listed.out);

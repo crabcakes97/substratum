@@ -11,8 +11,14 @@
         <item name="colorPrimary">@color/foundry_primary</item>
         <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
         <item name="colorOnPrimary">@color/foundry_on_primary</item>
-        <item name="colorSecondary">@color/foundry_primary</item>
-        <item name="colorOnSecondary">@color/foundry_on_primary</item>
+        <item name="colorSecondary">@color/foundry_secondary</item>
+        <item name="colorOnSecondary">@color/foundry_on_secondary</item>
+        <item name="colorSecondaryContainer">@color/foundry_secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/foundry_on_secondary_container</item>
+        <item name="colorTertiary">@color/foundry_tertiary</item>
+        <item name="colorOnTertiary">@color/foundry_on_tertiary</item>
+        <item name="colorTertiaryContainer">@color/foundry_tertiary_container</item>
+        <item name="colorOnTertiaryContainer">@color/foundry_on_tertiary_container</item>
         <item name="colorSurface">@color/foundry_surface</item>
         <item name="colorOnSurface">@color/foundry_on_surface</item>
         <item name="colorSurfaceVariant">@color/foundry_surface_container</item>

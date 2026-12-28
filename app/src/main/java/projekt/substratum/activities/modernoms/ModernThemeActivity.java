@@ -28,6 +28,7 @@ import java.util.*;
 /** Original Substratum theme information cards, selectors and circular FAB sheet. */
 public final class ModernThemeActivity extends AppCompatActivity {
     private String theme,selected;
+    private final LinkedHashSet<String> selectedTargets=new LinkedHashSet<>();
     private final List<String> targets=new ArrayList<>(),extras=new ArrayList<>();
     private final Map<String,Integer> choices=new HashMap<>();
     private final Map<String,String> status=new HashMap<>();
@@ -35,6 +36,7 @@ public final class ModernThemeActivity extends AppCompatActivity {
     private MaterialSheetFab<FloatingActionMenu> actionSheet;
     private RecyclerView recycler;private FloatingActionMenu fab;private boolean loading,refreshAgain;
     private TextView selectionText,heroKicker;
+    private Button selectAllButton;
     private ImageView heroImage,heroPreview;
     private CollapsingToolbarLayout collapsing;
     private Palette palette;
@@ -96,24 +98,34 @@ public final class ModernThemeActivity extends AppCompatActivity {
             for(String dir:new String[]{"fonts","audio","bootanimation","wallpapers"}){String[] files=assets.list(dir);if(files!=null&&files.length>0)extras.add(dir+" ("+files.length+")");}
         }catch(Exception ignored){}
         if(!targets.isEmpty()){
-            selected=state==null?targets.get(0):state.getString("foundry_target",targets.get(0));
-            if(!targets.contains(selected))selected=targets.get(0);
-            if(ThemeCompilerActions.isFixture(theme,selected)){
-                int preset=state==null?getIntent().getIntExtra("fixture_color_index",0):state.getInt("foundry_color",0);
-                choices.put(selected,clampChoice(preset));
+            ArrayList<String> restored=state==null?null:state.getStringArrayList("foundry_targets");
+            if(restored==null){
+                String initial=state==null?targets.get(0):state.getString("foundry_target",targets.get(0));
+                selectedTargets.add(targets.contains(initial)?initial:targets.get(0));
+            }else for(String target:targets)if(restored.contains(target))selectedTargets.add(target);
+            selected=state==null?null:state.getString("foundry_target");
+            if(!selectedTargets.contains(selected))selected=selectedTargets.isEmpty()?null:selectedTargets.iterator().next();
+            Bundle variants=state==null?null:state.getBundle("foundry_variants");
+            for(String target:targets)if(ThemeCompilerActions.isFixture(theme,target)){
+                int preset=variants!=null?variants.getInt(target,0):
+                    state==null?getIntent().getIntExtra("fixture_color_index",0):state.getInt("foundry_color",0);
+                choices.put(target,clampChoice(preset));
             }
             fab.show();
             actionSheet=new MaterialSheetFab<>(fab,sheet,dim,palette.card,palette.accent);
-            fab.setOnClickListener(v->{if(selected!=null)actionSheet.showSheet();});
+            fab.setOnClickListener(v->{
+                if(!selectedTargets.isEmpty())actionSheet.showSheet();
+                else Toast.makeText(this,"Select at least one theme target",Toast.LENGTH_SHORT).show();
+            });
             // Reuse original circular menu rows/icons. Legacy swap/exclusive operations
             // are intentionally not exposed: they would change unrelated overlays.
             findViewById(R.id.enable_swap).setVisibility(View.GONE);
             findViewById(R.id.fab_menu_divider).setVisibility(View.GONE);
             bindAction(R.id.compile_enable_selected,"Compile & apply",()->compileSelected(true));
             bindAction(R.id.compile_update_selected,"Compile & install",()->compileSelected(false));
-            bindAction(R.id.enable_selected,"Enable selected",()->ThemeCompilerActions.applyFor(this,theme,selected,true,this::refreshStatus));
-            bindAction(R.id.disable_selected,"Disable selected",()->ThemeCompilerActions.applyFor(this,theme,selected,false,this::refreshStatus));
-            bindAction(R.id.enable_disable_selected,"Open selected app",()->ThemeCompilerActions.openPreview(this,selected));
+            bindAction(R.id.enable_selected,"Enable selected",()->ThemeCompilerActions.applyBatch(this,theme,selectedSnapshot(),true,this::refreshStatus));
+            bindAction(R.id.disable_selected,"Disable selected",()->ThemeCompilerActions.applyBatch(this,theme,selectedSnapshot(),false,this::refreshStatus));
+            bindAction(R.id.enable_disable_selected,"Open selected app",this::openSelected);
         }else{
             fab.hide();dim.setVisibility(View.GONE);
             if(sheet.getParent() instanceof View)((View)sheet.getParent()).setVisibility(View.GONE);
@@ -134,7 +146,10 @@ public final class ModernThemeActivity extends AppCompatActivity {
                 View page=getLayoutInflater().inflate(R.layout.foundry_target_page,group,false);
                 page.setBackgroundColor(palette.surface);
                 selectionText=page.findViewById(R.id.toggle_all_overlays_text);
-                selectionText.setTextColor(palette.secondary);updateSelectionText();
+                selectionText.setTextColor(palette.secondary);
+                selectAllButton=page.findViewById(R.id.foundry_select_all);
+                selectAllButton.setOnClickListener(v->toggleSelectAll());
+                updateSelectionText();
                 recycler=page.findViewById(R.id.overlayRecyclerView);
                 recycler.setLayoutManager(new LinearLayoutManager(ModernThemeActivity.this));
                 androidx.swiperefreshlayout.widget.SwipeRefreshLayout refresh=page.findViewById(R.id.swipeRefreshLayout);
@@ -158,25 +173,60 @@ public final class ModernThemeActivity extends AppCompatActivity {
         TextView row=findViewById(id);row.setText(title);row.setTextColor(palette.foreground);
         row.setCompoundDrawableTintList(ColorStateList.valueOf(palette.accent));
         row.setOnClickListener(v->{
-            if(actionSheet==null||selected==null)return;
+            if(actionSheet==null||selectedTargets.isEmpty())return;
             actionSheet.setEventListener(new MaterialSheetFabEventListener(){
                 @Override public void onSheetHidden(){super.onSheetHidden();actionSheet.setEventListener(null);action.run();}
             });
             actionSheet.hideSheet();
         });
     }
-    private void compileSelected(boolean apply){
-        String color=ThemeCompilerActions.isFixture(theme,selected)?ThemeCompilerActions.COLOR_VALUES[choices.getOrDefault(selected,0)]:null;
-        ThemeCompilerActions.compile(this,theme,selected,color,apply,this::refreshStatus);
+    private List<String> selectedSnapshot(){
+        ArrayList<String> snapshot=new ArrayList<>();
+        for(String target:targets)if(selectedTargets.contains(target))snapshot.add(target);
+        return snapshot;
     }
-    private void select(String target){
-        if(!target.equals(selected)){
-            selected=target;updateSelectionText();updateHero();
-            if(recycler!=null)recycler.getAdapter().notifyDataSetChanged();
+    private void compileSelected(boolean apply){
+        LinkedHashMap<String,String> requested=new LinkedHashMap<>();
+        for(String target:selectedSnapshot()){
+            String color=ThemeCompilerActions.isFixture(theme,target)?ThemeCompilerActions.COLOR_VALUES[choices.getOrDefault(target,0)]:null;
+            requested.put(target,color);
         }
+        ThemeCompilerActions.compileBatch(this,theme,requested,apply,this::refreshStatus);
+    }
+    private void openSelected(){
+        List<String> snapshot=selectedSnapshot();
+        if(snapshot.size()==1)ThemeCompilerActions.openPreview(this,snapshot.get(0));
+        else if(!snapshot.isEmpty())new androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Open selected app")
+            .setItems(snapshot.toArray(new String[0]),(d,n)->ThemeCompilerActions.openPreview(this,snapshot.get(n)))
+            .setNegativeButton(android.R.string.cancel,null).show();
+    }
+    private void toggleSelectAll(){
+        if(selectedTargets.size()==targets.size())selectedTargets.clear();
+        else selectedTargets.addAll(targets);
+        if(!selectedTargets.contains(selected))selected=selectedTargets.isEmpty()?null:selectedTargets.iterator().next();
+        selectionChanged();
+    }
+    private void select(String target,boolean checked){
+        if(!targets.contains(target))return;
+        if(checked){selectedTargets.add(target);selected=target;}
+        else{
+            selectedTargets.remove(target);
+            if(target.equals(selected))selected=selectedTargets.isEmpty()?null:selectedTargets.iterator().next();
+        }
+        selectionChanged();
+    }
+    private void selectionChanged(){
+        updateSelectionText();updateHero();
+        if(recycler!=null&&recycler.getAdapter()!=null)recycler.getAdapter().notifyDataSetChanged();
     }
     private void updateSelectionText(){
-        if(selectionText!=null)selectionText.setText(selected==null?"Select an overlay target":"1 of "+targets.size()+" targets selected  •  Tap the action circle");
+        if(selectionText!=null)selectionText.setText(selectedTargets.size()+" of "+targets.size()+" targets selected"
+            +(selectedTargets.isEmpty()?"":"  •  Tap the action circle"));
+        if(selectAllButton!=null){
+            boolean all=!targets.isEmpty()&&selectedTargets.size()==targets.size();
+            selectAllButton.setText(all?"Clear all":"Select all");
+            selectAllButton.setContentDescription(all?"Clear all selected theme targets":"Select all theme targets");
+        }
     }
     /** Refresh actual selected-target state after each apply or return, from native OMS. */
     private void refreshStatus(){
@@ -208,7 +258,10 @@ public final class ModernThemeActivity extends AppCompatActivity {
     @Override protected void onResume(){super.onResume();if(theme!=null)refreshStatus();}
     @Override protected void onSaveInstanceState(Bundle state){
         state.putString("foundry_target",selected);
-        if(selected!=null)state.putInt("foundry_color",choices.getOrDefault(selected,0));
+        state.putStringArrayList("foundry_targets",new ArrayList<>(selectedTargets));
+        Bundle variants=new Bundle();
+        for(Map.Entry<String,Integer> choice:choices.entrySet())variants.putInt(choice.getKey(),choice.getValue());
+        state.putBundle("foundry_variants",variants);
         super.onSaveInstanceState(state);
     }
     @Override public void onBackPressed(){if(actionSheet!=null&&actionSheet.isSheetVisible()){actionSheet.hideSheet();return;}super.onBackPressed();}
@@ -261,7 +314,7 @@ public final class ModernThemeActivity extends AppCompatActivity {
     private void bindTarget(TargetRow row,String target){
         row.boundTarget=target;
         boolean fixture=ThemeCompilerActions.isFixture(theme,target);
-        boolean active=target.equals(selected);
+        boolean active=selectedTargets.contains(target);
         row.name.setText(fixture?"CRONCH Color Preview":target);row.desc.setText(target);
         if(!fixture)try{
             android.content.pm.ApplicationInfo info=getPackageManager().getApplicationInfo(target,0);
@@ -288,10 +341,8 @@ public final class ModernThemeActivity extends AppCompatActivity {
         row.checkbox.setOnCheckedChangeListener(null);row.checkbox.setChecked(active);
         CompoundButtonCompat.setButtonTintList(row.checkbox,ColorStateList.valueOf(active?palette.accent:palette.secondary));
         row.checkbox.setContentDescription("Select "+row.name.getText());
-        row.checkbox.setOnCheckedChangeListener((button,isChecked)->{
-            if(isChecked)select(target);else if(target.equals(selected)){row.checkbox.setChecked(true);}
-        });
-        row.itemView.setOnClickListener(v->select(target));
+        row.checkbox.setOnCheckedChangeListener((button,isChecked)->select(target,isChecked));
+        row.itemView.setOnClickListener(v->select(target,!selectedTargets.contains(target)));
         row.variantControls.setVisibility(fixture?View.VISIBLE:View.GONE);
         if(!fixture){row.color.setOnItemSelectedListener(null);return;}
         row.variantTitle.setTextColor(palette.foreground);
@@ -333,7 +384,7 @@ public final class ModernThemeActivity extends AppCompatActivity {
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(px(48),px(48));lp.setMarginEnd(px(7));row.swatches.addView(button,lp);
             button.setOnClickListener(v->{
                 if(!target.equals(row.boundTarget))return;
-                select(target);choices.put(target,selection);
+                choices.put(target,selection);select(target,true);
                 row.color.setSelection(selection);
                 renderSwatches(row,target,selection);updateHero();
             });
