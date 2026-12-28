@@ -120,8 +120,8 @@ public final class ModernThemeActivity extends AppCompatActivity {
                 legacyOptions.put(target,LegacyThemeVariants.targetOptions(legacyAssets,target));
                 Bundle saved=state==null?null:state.getBundle("legacy_choice_"+target);
                 LegacyThemeVariants.Selection choice=LegacyThemeVariants.Selection.defaults();
-                if(saved!=null)for(String dim:LegacyThemeVariants.DIMENSIONS)
-                    choice=choice.with(dim,saved.getString(dim,""));
+                if(saved!=null)for(String dimensionId:LegacyThemeVariants.DIMENSIONS)
+                    choice=choice.with(dimensionId,saved.getString(dimensionId,""));
                 legacyChoices.put(target,choice);
             }catch(Exception e){
                 // Never construct an actionable default when catalog restoration fails.
