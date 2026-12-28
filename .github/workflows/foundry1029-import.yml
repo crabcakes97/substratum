@@ -1,53 +1,24 @@
-name: Overlay Foundry 1029 QA source import and verification
+name: Overlay Foundry 1029 verified QA build
 on:
   push:
     branches: [overlay-foundry-modern-qa]
-    paths: [.github/workflows/foundry1029-import.yml]
+    paths:
+      - .github/workflows/foundry1029-import.yml
+      - app/**
+      - gradle/**
+      - qa/**
+      - tests/**
+      - third_party/**
+      - '*.gradle.kts'
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: foundry1029-exact-source-import
+  group: foundry-1029-build
   cancel-in-progress: false
 jobs:
-  exact-import:
-    if: github.repository == 'crabcakes97/substratum' && github.ref == 'refs/heads/overlay-foundry-modern-qa'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: write
-    outputs:
-      sha: ${{ steps.import.outputs.sha }}
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          fetch-depth: 0
-      - name: Import exactly the reviewed source-only patch on the existing QA branch
-        id: import
-        shell: bash
-        run: |
-          set -euo pipefail
-          base=ab38ab01caf89bd8498d44c843cf5b6561e4e48d
-          git merge-base --is-ancestor "$base" HEAD
-          expected=$'.github/workflows/foundry1029-import.yml\nfoundry1029-source.patch'
-          test "$(git diff --name-only "$base" HEAD | sort)" = "$expected"
-          printf '%s  %s\n' 65d71f919d2933ae33ba013757a81f3cd15d32b62253e8c30a73b66ec7985b35 foundry1029-source.patch | sha256sum -c
-          git apply --check --index foundry1029-source.patch
-          git apply --index foundry1029-source.patch
-          git rm foundry1029-source.patch
-          verify_idx=$(mktemp)
-          trap 'rm -f "$verify_idx"' EXIT
-          cp .git/index "$verify_idx"
-          GIT_INDEX_FILE="$verify_idx" git update-index --force-remove -- .github/workflows/foundry1029-import.yml
-          test "$(GIT_INDEX_FILE="$verify_idx" git write-tree)" = 44cd42ee0fcf4439b861b6896ccc9e921c040440
-          git diff --cached --check
-          python3 tests/modernoms/check_startup_theme.py
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m 'Overlay Foundry 1029 verified startup hotfix source'
-          git push origin HEAD:refs/heads/overlay-foundry-modern-qa
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
   verified-compile:
-    needs: exact-import
+    if: github.repository == 'crabcakes97/substratum' && github.ref == 'refs/heads/overlay-foundry-modern-qa'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -55,19 +26,35 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          ref: ${{ needs.exact-import.outputs.sha }}
           persist-credentials: false
-      - name: Select hosted JDK 21 and Android 35 toolchain
+      - name: Restore exact verified official SDK archives and use hosted JDK 21
         shell: bash
         run: |
           set -euo pipefail
           test -n "$JAVA_HOME_21_X64"
-          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
-          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
           java -version
-          sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'build-tools;34.0.0'
+          echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME/bin" >> "$GITHUB_PATH"
+          sdk="$RUNNER_TEMP/foundry-sdk"
+          d="$RUNNER_TEMP/foundry-downloads"
+          mkdir -p "$sdk/build-tools" "$sdk/platforms" "$sdk/licenses" "$d"
+          curl -fsSL --retry 2 --max-time 180 https://dl.google.com/android/repository/build-tools_r34-linux.zip -o "$d/bt34.zip" & p34=$!
+          curl -fsSL --retry 2 --max-time 180 https://dl.google.com/android/repository/build-tools_r35_linux.zip -o "$d/bt35.zip" & p35=$!
+          curl -fsSL --retry 2 --max-time 180 https://dl.google.com/android/repository/platform-35_r02.zip -o "$d/platform.zip" & pplat=$!
+          wait "$p34"; wait "$p35"; wait "$pplat"
+          printf '%s  %s\n' e858c4b60069d0431051b225d384413b1643e1289b00a4825aed347f25bd510f "$d/bt34.zip" bd3a4966912eb8b30ed0d00b0cda6b6543b949d5ffe00bea54c04c81e1561d88 "$d/bt35.zip" 0988cacad01b38a18a47bac14a0695f246bc76c1b06c0eeb8eb0dc825ab0c8e0 "$d/platform.zip" | sha256sum -c
+          unzip -q "$d/bt34.zip" -d "$sdk/build-tools"
+          mv "$sdk/build-tools/android-14" "$sdk/build-tools/34.0.0"
+          unzip -q "$d/bt35.zip" -d "$sdk/build-tools"
+          mv "$sdk/build-tools/android-15" "$sdk/build-tools/35.0.0"
+          unzip -q "$d/platform.zip" -d "$sdk/platforms"
+          printf '8933bad161af4178b1185d1a37fbf41ea5269c55\nd56f5187479451eabf01fb78af6dfcb131a6481e\n24333f8a63b6825ea9c5514f83c2829b004d1fee\n' > "$sdk/licenses/android-sdk-license"
+          "$sdk/build-tools/35.0.0/aapt2" version
+          test -f "$sdk/platforms/android-35/android.jar"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
           sudo apt-get update -qq
           sudo apt-get install -y patchelf
           patchelf --version | grep -Fx 'patchelf 0.18.0'
