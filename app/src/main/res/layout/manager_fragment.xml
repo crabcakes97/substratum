@@ -73,7 +73,7 @@
                     android:importantForAccessibility="no"
                     android:includeFontPadding="false"
                     android:maxLines="1"
-                    android:text="🐔"
+                    android:text="&#x1F414;"
                     android:textSize="100sp"
                     android:autoSizeTextType="uniform"
                     android:autoSizeMinTextSize="48sp"
