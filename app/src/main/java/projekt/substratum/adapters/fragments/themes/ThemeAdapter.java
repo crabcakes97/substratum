@@ -97,7 +97,7 @@ public class ThemeAdapter extends RecyclerView.Adapter<ThemeAdapter.ViewHolder> 
         viewHolderBinding.themeCard.setOnLongClickListener(view -> {
             if(Build.VERSION.SDK_INT>=31){
                 if(themeItem.isShowcase()){
-                    new com.google.android.material.dialog.MaterialAlertDialogBuilder(view.getContext()).setTitle("🐔 CRONCH Labs Showcase")
+                    new com.google.android.material.dialog.MaterialAlertDialogBuilder(view.getContext()).setTitle("CRONCH Labs Showcase").setIcon(R.drawable.foundry_chicken_badge)
                         .setMessage("Built-in Material You controls and real compile/apply for the signed CRONCH Color Preview target. Opening the showcase does not install or change any overlay.").setPositiveButton(android.R.string.ok,null).show();return true;
                 }
                 if(themeItem.getFixtureColorIndex()>=0){
@@ -252,6 +252,18 @@ public class ThemeAdapter extends RecyclerView.Adapter<ThemeAdapter.ViewHolder> 
         });
         viewHolderBinding.setThemeItem(themeItem);
         viewHolderBinding.executePendingBindings();
+        if(Build.VERSION.SDK_INT>=31){
+            Drawable badge=themeItem.isShowcase()?viewHolder.itemView.getContext().getDrawable(R.drawable.foundry_chicken_badge):null;
+            if(badge!=null){int size=Math.round(20*viewHolder.itemView.getResources().getDisplayMetrics().density);badge.setBounds(0,0,size,size);}
+            viewHolderBinding.themeName.setCompoundDrawablesRelative(badge,null,null,null);
+            viewHolderBinding.themeName.setCompoundDrawablePadding(Math.round(4*viewHolder.itemView.getResources().getDisplayMetrics().density));
+        }
+        if(Build.VERSION.SDK_INT>=31&&projekt.substratum.activities.modernoms.FoundryLocalAppearance.requested(viewHolder.itemView.getContext())){
+            Context c=viewHolder.itemView.getContext();
+            viewHolderBinding.themeCard.setCardBackgroundColor(projekt.substratum.activities.modernoms.FoundryLocalAppearance.color(c,R.color.foundry_surface_container));
+            viewHolderBinding.themeName.setTextColor(projekt.substratum.activities.modernoms.FoundryLocalAppearance.color(c,R.color.foundry_on_surface));
+            viewHolderBinding.themeAuthor.setTextColor(projekt.substratum.activities.modernoms.FoundryLocalAppearance.color(c,R.color.foundry_on_variant));
+        }
         if (!prefs.getBoolean("lite_mode", false)) {
             setRecyclerViewAnimations(viewHolderBinding.themePreviewImage);
         }

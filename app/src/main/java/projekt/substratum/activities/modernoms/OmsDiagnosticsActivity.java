@@ -41,27 +41,26 @@ public final class OmsDiagnosticsActivity extends Activity {
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     private TextView text(String value,int size,boolean bold){
         TextView t=new TextView(this);t.setText(value);t.setTextSize(size);
-        t.setTextColor(getColor(R.color.foundry_on_surface));if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;
+        t.setTextColor(FoundryLocalAppearance.color(this,R.color.foundry_on_surface));if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;
     }
     private LinearLayout card(LinearLayout parent,String title){
-        MaterialCardView c=new MaterialCardView(this);c.setRadius(dp(18));c.setCardBackgroundColor(getColor(R.color.foundry_surface_container));
+        MaterialCardView c=new MaterialCardView(this);c.setRadius(dp(18));c.setCardBackgroundColor(FoundryLocalAppearance.color(this,R.color.foundry_surface_container));
         LinearLayout content=new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);content.setPadding(dp(16),dp(14),dp(16),dp(14));
         content.addView(text(title,16,true));c.addView(content);
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(10);parent.addView(c,lp);return content;
     }
     private MaterialButton button(LinearLayout layout,String label){
-        MaterialButton b=new MaterialButton(this);b.setText(label);layout.addView(b);return b;
+        MaterialButton b=new MaterialButton(this);b.setText(label);FoundryLocalAppearance.button(b);layout.addView(b);return b;
     }
-    @Override protected void attachBaseContext(android.content.Context base){super.attachBaseContext(FoundryLocalAppearance.wrap(base));}
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);
         LinearLayout layout=new LinearLayout(this);layout.setOrientation(LinearLayout.VERTICAL);
         final int pad=dp(16);layout.setPadding(pad,pad,pad,pad);
-        layout.setBackgroundColor(getColor(R.color.foundry_surface));scroll.addView(layout);
+        layout.setBackgroundColor(FoundryLocalAppearance.color(this,R.color.foundry_surface));scroll.addView(layout);
         scroll.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets safe=insets.getInsets(android.view.WindowInsets.Type.systemBars()|android.view.WindowInsets.Type.displayCutout());layout.setPadding(pad+safe.left,pad+safe.top,pad+safe.right,pad+safe.bottom);return insets;});
-        TextView title=text("System certification",27,true);layout.addView(title);layout.addView(text("🐔 Poultry Overlay Service • Android Overlay Manager Service (OMS)",13,false));
-        TextView note=text("🐔 CRONCH LABS   /   FOUNDRY ENGINE",13,true);note.setTextColor(getColor(R.color.foundry_primary));layout.addView(note);
+        TextView title=text("System certification",27,true);layout.addView(title);TextView brand=text("Poultry Overlay Engine",18,true);brand.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.foundry_chicken_badge,0,0,0);brand.setCompoundDrawablePadding(dp(8));layout.addView(brand);layout.addView(text("CRONCH Labs • Android Overlay Manager Service (OMS)",13,false));
+        TextView note=text("CRONCH LABS   /   FOUNDRY ENGINE",13,true);note.setTextColor(FoundryLocalAppearance.visibleAccent(this,FoundryLocalAppearance.color(this,R.color.foundry_surface)));layout.addView(note);
         LinearLayout overview=card(layout,"Session / device");
         state=text("Awaiting read-only checks",22,true);overview.addView(state);
         transport=text("Android "+Build.VERSION.RELEASE+" / API "+Build.VERSION.SDK_INT+" • build "+Build.ID,14,false);overview.addView(transport);

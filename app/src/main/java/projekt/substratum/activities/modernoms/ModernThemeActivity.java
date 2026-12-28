@@ -44,7 +44,6 @@ public final class ModernThemeActivity extends AppCompatActivity {
     private static final String[] PRESETS={"CRONCH Purple","CRONCH Blue","CRONCH Rose","CRONCH Green","CRONCH Amber"};
     private static final int[] SWATCHES={0xFFC59BFF,0xFF4C9DFF,0xFFFF77B7,0xFF42C878,0xFFFFC04C};
     private static final int[] PRESET_ART={R.drawable.foundry_palette_purple,R.drawable.foundry_palette_blue,R.drawable.foundry_palette_rose,R.drawable.foundry_palette_green,R.drawable.foundry_palette_amber};
-    @Override protected void attachBaseContext(android.content.Context base){super.attachBaseContext(FoundryLocalAppearance.wrap(base));}
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
         theme=getIntent().getStringExtra("theme_package");String name=getIntent().getStringExtra("theme_name");
@@ -91,8 +90,8 @@ public final class ModernThemeActivity extends AppCompatActivity {
         fab.setImageTintList(ColorStateList.valueOf(contrastOn(palette.accent)));
         ViewPager pager=findViewById(R.id.viewpager);TabLayout tabs=findViewById(R.id.tabs);
         tabs.setBackgroundColor(palette.surface);
-        tabs.setTabTextColors(palette.secondary,palette.accent);
-        tabs.setSelectedTabIndicatorColor(palette.accent);
+        tabs.setTabTextColors(palette.secondary,ColorUtils.calculateContrast(palette.accent,palette.surface)>=4.5?palette.accent:palette.foreground);
+        tabs.setSelectedTabIndicatorColor(ColorUtils.calculateContrast(palette.accent,palette.surface)>=3?palette.accent:palette.foreground);
         try{android.content.res.AssetManager assets=getPackageManager().getResourcesForApplication(theme).getAssets();
             String[] found=assets.list("overlays");
             if(found!=null)for(String x:found)if(x.matches("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+"))targets.add(x);
@@ -395,7 +394,17 @@ public final class ModernThemeActivity extends AppCompatActivity {
     private static final class Palette{
         final boolean dark;final int surface,card,foreground,secondary,accent,outline,badge;
         Palette(android.content.Context c){
-            dark=(c.getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
+            dark=FoundryLocalAppearance.dark(c);
+            if(FoundryLocalAppearance.requested(c)){
+                surface=FoundryLocalAppearance.color(c,R.color.foundry_surface);
+                card=FoundryLocalAppearance.color(c,R.color.foundry_surface_container);
+                foreground=FoundryLocalAppearance.color(c,R.color.foundry_on_surface);
+                secondary=FoundryLocalAppearance.color(c,R.color.foundry_on_variant);
+                accent=FoundryLocalAppearance.color(c,R.color.foundry_primary);
+                outline=FoundryLocalAppearance.color(c,R.color.foundry_outline);
+                badge=FoundryLocalAppearance.color(c,R.color.foundry_primary_container);
+                return;
+            }
             surface=dynamic(c,dark?android.R.color.system_neutral1_900:android.R.color.system_neutral1_10,dark?0xff1b1920:0xfffaf7fd);
             card=dynamic(c,dark?android.R.color.system_neutral1_800:android.R.color.system_neutral2_100,dark?0xff2a2831:0xfff2ebf9);
             foreground=dynamic(c,dark?android.R.color.system_neutral1_50:android.R.color.system_neutral1_900,dark?0xfff5eefb:0xff211c28);

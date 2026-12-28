@@ -89,7 +89,7 @@ public class ThemeFragment extends Fragment {
             boolean ready=projekt.substratum.activities.modernoms.FixtureActions.previewReady(context);
             String query=MainActivity.userInput==null?"":MainActivity.userInput.toLowerCase(java.util.Locale.ROOT).trim();
             if(query.isEmpty()||"🐔 cronch labs showcase material you poultry".contains(query)){
-                ThemeItem showcase=new ThemeItem();showcase.setThemeName("🐔 CRONCH Labs Showcase");
+                ThemeItem showcase=new ThemeItem();showcase.setThemeName("CRONCH Labs Showcase");
                 showcase.setThemeAuthor("Live controls • real CRONCH overlay");showcase.setThemePackage(context.getPackageName());
                 showcase.setShowcase(true);showcase.setThemeDrawable(context.getDrawable(R.drawable.foundry_showcase_art));showcase.setContext(context);themes.add(showcase);
             }
@@ -315,6 +315,10 @@ public class ThemeFragment extends Fragment {
         View view = viewBinding.getRoot();
         recyclerView = viewBinding.themeList;
         swipeRefreshLayout = viewBinding.swipeRefreshLayout;
+        if(android.os.Build.VERSION.SDK_INT>=31){
+            int surface=projekt.substratum.activities.modernoms.FoundryLocalAppearance.color(view.getContext(),R.color.foundry_surface);
+            view.setBackgroundColor(surface);recyclerView.setBackgroundColor(surface);swipeRefreshLayout.setBackgroundColor(surface);
+        }
         cardView = viewBinding.noEntryCardView;
 
         // Register the theme install receiver to auto refresh the fragment

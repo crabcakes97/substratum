@@ -252,7 +252,7 @@ public class MainActivity extends AppCompatActivity implements
 
     @Override
     protected void attachBaseContext(Context newBase) {
-        super.attachBaseContext(projekt.substratum.activities.modernoms.FoundryLocalAppearance.wrap(LocaleHelper.wrap(newBase)));
+        super.attachBaseContext(LocaleHelper.wrap(newBase));
     }
 
     @SuppressLint("RestrictedApi")
@@ -423,11 +423,7 @@ public class MainActivity extends AppCompatActivity implements
             .putBoolean("oms_state",projekt.substratum.activities.modernoms.ModernOmsFragment.hasVerifiedOms()).apply();
         bottomBar.setLabelVisibilityMode(LabelVisibilityMode.LABEL_VISIBILITY_LABELED);
         bottomBar.setItemActiveIndicatorEnabled(true);
-        bottomBar.setItemActiveIndicatorColor(android.content.res.ColorStateList.valueOf(getColor(R.color.foundry_primary_container)));
-        toolbar.setBackgroundColor(getColor(R.color.foundry_surface));
-        actionbarTitle.setTextColor(getColor(R.color.foundry_on_surface));
-        actionbarContent.setTextColor(getColor(R.color.foundry_on_variant));
-        bottomBar.setBackgroundColor(getColor(R.color.foundry_surface_container));
+        paintModernChrome();
         bottomBar.setSaveEnabled(false);
         bottomBar.setOnNavigationItemSelectedListener(i->{openModernTab(i.getItemId());return true;});
         int selected=state==null?R.id.tab_themes:state.getInt(SELECTED_TAB_ITEM,R.id.tab_themes);
@@ -437,6 +433,36 @@ public class MainActivity extends AppCompatActivity implements
         toolbar.setOnClickListener(v->{Fragment f=getSupportFragmentManager().findFragmentById(R.id.main);
            if(f instanceof ThemeFragment)((ThemeFragment)f).scrollUp();
            if(f instanceof SettingsFragment)((SettingsFragment)f).scrollUp();});
+    }
+    /** Material You or exact local accent applied directly to the current
+     * Activity chrome. No dependency on an OEM context/resource loader. */
+    private void paintModernChrome(){
+        boolean custom=projekt.substratum.activities.modernoms.FoundryLocalAppearance.requested(this);
+        int primary=localColor(R.color.foundry_primary),surface=localColor(R.color.foundry_surface),card=localColor(R.color.foundry_surface_container);
+        int foreground=localColor(R.color.foundry_on_surface),variant=localColor(R.color.foundry_on_variant);
+        int toolbarColor=custom?primary:surface,toolbarInk=custom?localColor(R.color.foundry_on_primary):foreground;
+        toolbar.setBackgroundColor(toolbarColor);toolbar.setTitleTextColor(toolbarInk);
+        actionbarTitle.setTextColor(toolbarInk);actionbarContent.setTextColor(custom?toolbarInk:variant);
+        if(toolbar.getOverflowIcon()!=null)toolbar.getOverflowIcon().mutate().setTint(toolbarInk);
+        if(toolbar.getNavigationIcon()!=null)toolbar.getNavigationIcon().mutate().setTint(toolbarInk);
+        bottomBar.setBackgroundColor(card);
+        bottomBar.setItemActiveIndicatorColor(android.content.res.ColorStateList.valueOf(custom?primary:localColor(R.color.foundry_primary_container)));
+        if(custom){
+            int[] checked={android.R.attr.state_checked};
+            bottomBar.setItemIconTintList(new android.content.res.ColorStateList(new int[][]{checked,{}},new int[]{localColor(R.color.foundry_on_primary),variant}));
+            bottomBar.setItemTextColor(new android.content.res.ColorStateList(new int[][]{checked,{}},new int[]{foreground,variant}));
+        }else{
+            bottomBar.setItemIconTintList(getColorStateList(R.color.foundry_navigation_icon));
+            bottomBar.setItemTextColor(getColorStateList(R.color.foundry_navigation_text));
+        }
+        View body=findViewById(R.id.main);if(body!=null)body.setBackgroundColor(surface);
+        View frame=findViewById(R.id.drawer_container);if(frame!=null)frame.setBackgroundColor(surface);
+    }
+    private int localColor(int id){return projekt.substratum.activities.modernoms.FoundryLocalAppearance.color(this,id);}
+    public void applyModernAppearance(){
+        if(toolbar==null||bottomBar==null||isFinishing()||isDestroyed())return;
+        paintModernChrome();
+        openModernTab(bottomBar.getSelectedItemId());
     }
     private void openModernTab(int tab) {
         if(searchView!=null){searchView.setIconified(true);searchView=null;}
@@ -453,6 +479,7 @@ public class MainActivity extends AppCompatActivity implements
         actionbarContent.setVisibility(View.GONE);
         getSupportFragmentManager().beginTransaction().replace(R.id.main,f).commitAllowingStateLoss();
         supportInvalidateOptionsMenu();
+        toolbar.post(()->{if(!isFinishing()&&!isDestroyed()&&toolbar.getOverflowIcon()!=null)toolbar.getOverflowIcon().mutate().setTint(projekt.substratum.activities.modernoms.FoundryLocalAppearance.requested(this)?localColor(R.color.foundry_on_primary):localColor(R.color.foundry_on_surface));});
     }
     public void openManager(){bottomBar.setSelectedItemId(R.id.tab_overlay_manager);}
     private static final int MODERN_APK=701;

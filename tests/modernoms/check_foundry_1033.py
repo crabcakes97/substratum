@@ -67,16 +67,17 @@ assert 'Preference showcase=' not in settings and 'FoundryPaletteEditor.show(req
 assert 'getApplicationIcon("moe.shizuku.privileged.api")' in settings
 assert 'https://github.com/crabcakes97' in settings and 'https://github.com/substratum/substratum' in settings
 assert 'cronch_foundry_LICENSE.txt' in settings and (root/'app/src/main/assets/cronch_foundry_LICENSE.txt').read_bytes()==(root/'LICENSE.txt').read_bytes()
-assert 'ThemeCompilerActions.compile(host,FixtureActions.THEME,FixtureActions.TARGET,CronchTonalPalette.hex(chosen[0])' in palette
+assert 'ThemeCompilerActions.compile(host,FixtureActions.THEME,FixtureActions.TARGET,CronchTonalPalette.hex(pick)' in palette
 assert 'ThemeCompilerActions.applyFor(host,FixtureActions.THEME,FixtureActions.TARGET,false' in palette
 assert 'getIdentifier(name,"color","android")' in palette and 'Intent.ACTION_SET_WALLPAPER' in palette
-assert 'wrapContextIfPossible(base,replacements)' in appearance and 'id>>>24)==0x7f' in appearance and 'wrapped.getColor(e.getKey())!=e.getValue()' in appearance
+assert 'FoundryAppearanceRoles.derive' in appearance and '(resource>>>24)==0x7f' in appearance and 'return c.getColor(resource)' in appearance
+assert 'wrapContextIfPossible' not in appearance
 assert 'use_local_appearance' in palette and 'appearance_seed' in appearance
-assert 'FoundryLocalAppearance.wrap' in (code/'MainActivity.java').read_text() and 'FoundryLocalAppearance.wrap' in theme and 'FoundryLocalAppearance.wrap' in (modern/'OmsDiagnosticsActivity.java').read_text()
+assert 'FoundryLocalAppearance.color(this,id)' in (code/'MainActivity.java').read_text() and 'FoundryLocalAppearance.color(c,R.color.foundry_primary)' in theme and 'FoundryLocalAppearance.color(this,R.color.foundry_surface)' in (modern/'OmsDiagnosticsActivity.java').read_text()
 menu=ET.parse(res/'menu/bottombar_tabs.xml')
 assert len(menu.getroot())==5 and all(x.get(ns+'icon').startswith('@drawable/foundry_nav_') for x in menu.getroot())
 for p in list((res/'drawable').glob('foundry_pref_*.xml'))+list((res/'drawable').glob('foundry_nav_*.xml')):
     assert ET.parse(p).getroot().tag=='vector'
 for n in ['main_activity.xml','foundry_theme_detail.xml']:
     assert any(x.get(app+'popupTheme')=='@style/FoundryPopupTheme' for x in ET.parse(res/'layout'/n).iter())
-print('PASS 1033 UI wiring, exact unknown eligibility, palette scope, app-only readback, credits, navigation and accessible indicator source checks')
+print('PASS stable FAB, native eligibility, direct app-local palette roles, credits, navigation and accessible indicator source checks')

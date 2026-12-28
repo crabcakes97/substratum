@@ -3,15 +3,15 @@
 <androidx.cardview.widget.CardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent" android:layout_height="wrap_content"
-    android:minHeight="72dp" android:layout_marginStart="12dp" android:layout_marginEnd="12dp"
+    android:minHeight="64dp" android:layout_marginStart="12dp" android:layout_marginEnd="12dp"
     android:layout_marginTop="4dp" android:layout_marginBottom="4dp"
     android:clickable="true" android:focusable="true"
     android:foreground="?android:selectableItemBackground"
     app:cardBackgroundColor="@color/foundry_surface_container"
     app:cardCornerRadius="20dp" app:cardElevation="0dp">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:minHeight="72dp" android:gravity="center_vertical" android:orientation="horizontal"
-        android:paddingStart="12dp" android:paddingEnd="8dp" android:paddingTop="12dp" android:paddingBottom="12dp">
+        android:minHeight="64dp" android:gravity="center_vertical" android:orientation="horizontal"
+        android:paddingStart="12dp" android:paddingEnd="8dp" android:paddingTop="8dp" android:paddingBottom="8dp">
         <ImageView android:id="@id/app_icon" android:layout_width="40dp" android:layout_height="40dp"
             android:layout_marginEnd="10dp" android:importantForAccessibility="no"
             android:src="@drawable/default_overlay_icon"/>
@@ -24,7 +24,7 @@
                     android:importantForAccessibility="no" android:src="@drawable/foundry_status_chicken"/>
                 <TextView android:id="@id/tvName" android:layout_width="0dp" android:layout_height="wrap_content"
                     android:layout_weight="1" android:breakStrategy="simple" android:hyphenationFrequency="none"
-                    android:fontFamily="sans-serif" android:textStyle="bold" android:textSize="17sp" android:textColor="@color/foundry_on_surface"/>
+                    android:fontFamily="sans-serif" android:textStyle="bold" android:textSize="16sp" android:maxLines="2" android:ellipsize="end" android:textColor="@color/foundry_on_surface"/>
             </LinearLayout>
             <TextView android:id="@+id/foundry_row_variant" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:visibility="gone" android:textStyle="bold" android:paddingTop="2dp"
@@ -33,7 +33,7 @@
                 android:paddingTop="4dp" android:fontFamily="sans-serif-medium" android:textSize="13sp"
                 android:textColor="@color/foundry_on_surface"/>
             <TextView android:id="@id/desc" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:paddingTop="3dp" android:textSize="13sp" android:breakStrategy="simple"
+                android:paddingTop="3dp" android:textSize="12sp" android:maxLines="2" android:ellipsize="end" android:breakStrategy="simple"
                 android:textColor="@color/foundry_on_variant"/>
         </LinearLayout>
         <CheckBox android:id="@id/chkSelected" android:layout_width="48dp" android:layout_height="48dp"

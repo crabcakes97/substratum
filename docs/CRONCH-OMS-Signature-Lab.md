@@ -166,6 +166,12 @@ The owner reported the public-positive and matching-signature controls visibly c
 
 1033 keeps any `---` row read-only while probing the exact listed identity: a successful matching dump can explain `STATE_NO_IDMAP`, `STATE_MISSING_TARGET`, or other known state; a failed Binder transaction is reported separately as unresolved. No failed overlay is forced or retried continuously. Modern Manager and theme detail use deterministic full-size action-button visibility to address the owner-reported intermittent tiny action icon while preserving the original circular menu. This QA source/host follow-up still requires physical verification.
 
+## 10. Subsequent Xiaomi 1033 observations and 1034 follow-up
+
+The owner supplied an Android 17/API 37 Xiaomi screenshot in which the deliberately different-signer signature-policy overlay was diagnosed read-only as `STATE_NO_IDMAP`. This establishes that Android reported no resource mapping for that exact overlay at inspection time; it does not establish why it is absent. A separate Settings screenshot reported a connected Shizuku shell UID 2000 session, but did not tie an overlay operation to that session, so a successful rootless effect is not yet asserted.
+
+The owner found 1033's app-local appearance did not visibly change on the phone. 1034 replaces the previous optional context-resource override with direct app-owned roles in the representative screens and persists the exact selected accent. The real theme compiler continues to target only the signed public Color Preview fixture for palette application. No system-wide palette write is introduced. Native Manager and Priorities now use compact labels while exact identifiers and diagnostics remain available via overlay detail review. Eligibility checks, confirmed selected operations and the scoped original-state journal remain unchanged. This 1034 update still requires physical testing.
+
 ## References and credit
 
 - Android Open Source Project: [Runtime resource overlays](https://source.android.com/docs/core/runtime/rros) — overlay declaration, authorization, configuration, per-user state and idmap.

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Independent CRONCH CULR FORGE workshop glyph. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M4,8 H20 M6,8 L8,19 Q12,22 16,19 L18,8 M7,12 H17 M9,16 H15 M19,10 L22,11 L21,15 L17,16 M9,5 Q7,3 10,2 M14,5 Q12,3 15,2"
+        android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.7" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+</vector>

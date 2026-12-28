@@ -26,7 +26,7 @@ public class ModernSettingsFragment extends PreferenceFragmentCompat {
         if(about!=null){about.setTitle("Overlay Foundry version");about.setSummary("Overlay Foundry "+projekt.substratum.BuildConfig.VERSION_CODE+" • CRONCH Labs / crabcakes97");about.setIcon(R.mipmap.foundry_launcher);
             about.setOnPreferenceClickListener(p->{showAbout();return true;});}
         Preference platform=findPreference("system_platform");
-        if(platform!=null){platform.setSummary("Android "+Build.VERSION.RELEASE+" / API "+Build.VERSION.SDK_INT+"\n"+Build.MANUFACTURER+" "+Build.MODEL+" • OS and device details");icon(platform,R.drawable.foundry_pref_chip);}
+        if(platform!=null){platform.setSummary("Android "+Build.VERSION.RELEASE+" / API "+Build.VERSION.SDK_INT+"\n"+Build.MANUFACTURER+" "+Build.MODEL);icon(platform,R.drawable.foundry_pref_chip);}
         icon("system_status",R.drawable.foundry_pref_gear);
         icon("manage_notifications",R.drawable.foundry_pref_bell);
         summary("manage_notifications","Choose the app's Android notification settings");
@@ -86,7 +86,7 @@ public class ModernSettingsFragment extends PreferenceFragmentCompat {
                 p.setVisible(false);
             }
         }
-        PreferenceCategory cronch=new PreferenceCategory(requireContext());cronch.setTitle("🐔 CRONCH Labs");
+        PreferenceCategory cronch=new PreferenceCategory(requireContext());cronch.setTitle("CRONCH Labs");cronch.setKey("foundry_cronch");cronch.setLayoutResource(R.layout.foundry_preference_category);cronch.setIcon(R.drawable.foundry_chicken_badge);cronch.setIconSpaceReserved(true);
         getPreferenceScreen().addPreference(cronch);
         PreferenceCategory automation=findPreference("foundry_automation");
         if(automation!=null){
@@ -110,21 +110,47 @@ public class ModernSettingsFragment extends PreferenceFragmentCompat {
         diagnostics.setSummary("Verified identity, native OMS, compiler and overlay inventory");
         icon(diagnostics,R.drawable.foundry_pref_shield);cronch.addPreference(diagnostics);diagnostics.setOnPreferenceClickListener(p->{
             startActivity(new Intent(requireContext(),OmsDiagnosticsActivity.class));return true;});
-        Preference paletteLab=new Preference(requireContext());paletteLab.setTitle("🐔 CRONCH Palette Lab");
-        paletteLab.setSummary("Read Material You colors, design and save local tonal palettes, apply a selected color to the signed preview");
-        icon(paletteLab,R.drawable.foundry_pref_palette);PreferenceCategory appearance=findPreference("foundry_appearance");if(appearance!=null)appearance.addPreference(paletteLab);else cronch.addPreference(paletteLab);paletteLab.setOnPreferenceClickListener(p->{FoundryPaletteEditor.show(requireActivity());return true;});
-        Preference fixture=new Preference(requireContext());fixture.setTitle("🐔 CRONCH Color Preview kit");fixture.setSummary("Manage the signed preview target and five built-in presets");
-        icon(fixture,R.drawable.foundry_pref_palette);cronch.addPreference(fixture);fixture.setOnPreferenceClickListener(p->{ThemeCompilerActions.show(requireActivity(),FixtureActions.THEME,FixtureActions.TARGET);return true;});
+        Preference paletteLab=new Preference(requireContext());paletteLab.setTitle("CULR FORGE");
+        paletteLab.setSummary("Local Foundry appearance, device palette readback and signed preview colors");
+        icon(paletteLab,R.drawable.foundry_crucible);PreferenceCategory appearance=findPreference("foundry_appearance");if(appearance!=null)appearance.addPreference(paletteLab);else cronch.addPreference(paletteLab);paletteLab.setOnPreferenceClickListener(p->{FoundryPaletteEditor.show(requireActivity());return true;});
+        Preference fixture=new Preference(requireContext());fixture.setTitle("CRONCH Color Preview kit");fixture.setSummary("Manage the signed preview target and five built-in presets");
+        fixture.setIcon(R.drawable.foundry_chicken_badge);fixture.setIconSpaceReserved(true);cronch.addPreference(fixture);fixture.setOnPreferenceClickListener(p->{ThemeCompilerActions.show(requireActivity(),FixtureActions.THEME,FixtureActions.TARGET);return true;});
         Preference install=new Preference(requireContext());install.setTitle("Install theme / overlay APK");
         install.setSummary("Choose a local APK; Android confirms installation.");
         icon(install,R.drawable.foundry_pref_download);cronch.addPreference(install);install.setOnPreferenceClickListener(p->{((projekt.substratum.MainActivity)requireActivity()).chooseApk();return true;});
         Preference notes=new Preference(requireContext());notes.setTitle("Change notes & contributors");
         notes.setSummary("Modern OMS compatibility; original assets and credits retained.");
         icon(notes,R.drawable.foundry_pref_notes);cronch.addPreference(notes);notes.setOnPreferenceClickListener(p->{showNotes();return true;});
+        Preference lore=new Preference(requireContext());lore.setTitle("Foundry lore • Hot Dog");lore.setSummary("Visit the fictional CRONCH Labs archives");
+        icon(lore,R.drawable.foundry_pref_notes);cronch.addPreference(lore);lore.setOnPreferenceClickListener(p->{showLore();return true;});
+    }
+    @Override public void onViewCreated(android.view.View view,android.os.Bundle state){
+        super.onViewCreated(view,state);
+        if(android.os.Build.VERSION.SDK_INT<31)return;
+        view.setBackgroundColor(FoundryLocalAppearance.color(requireContext(),R.color.foundry_surface));
+        androidx.recyclerview.widget.RecyclerView list=getListView();
+        list.setBackgroundColor(FoundryLocalAppearance.color(requireContext(),R.color.foundry_surface));
+        list.addOnChildAttachStateChangeListener(new androidx.recyclerview.widget.RecyclerView.OnChildAttachStateChangeListener(){
+            @Override public void onChildViewAttachedToWindow(android.view.View child){paintPreferenceRow(child);}
+            @Override public void onChildViewDetachedFromWindow(android.view.View child){}
+        });
+        for(int i=0;i<list.getChildCount();i++)paintPreferenceRow(list.getChildAt(i));
+    }
+    private void paintPreferenceRow(android.view.View row){
+        if(!isAdded()||!FoundryLocalAppearance.requested(requireContext()))return;
+        android.widget.TextView title=row.findViewById(android.R.id.title),summary=row.findViewById(android.R.id.summary);
+        if(title!=null)title.setTextColor(FoundryLocalAppearance.color(requireContext(),R.color.foundry_on_surface));
+        if(summary!=null)summary.setTextColor(FoundryLocalAppearance.color(requireContext(),R.color.foundry_on_surface));
+        paintSwitches(row);
+    }
+    private void paintSwitches(android.view.View v){
+        if(v instanceof androidx.appcompat.widget.SwitchCompat)FoundryLocalAppearance.toggle((androidx.appcompat.widget.SwitchCompat)v);
+        else if(v instanceof android.widget.CheckBox)((android.widget.CheckBox)v).setButtonTintList(android.content.res.ColorStateList.valueOf(FoundryLocalAppearance.color(requireContext(),R.color.foundry_primary)));
+        else if(v instanceof android.view.ViewGroup){android.view.ViewGroup g=(android.view.ViewGroup)v;for(int i=0;i<g.getChildCount();i++)paintSwitches(g.getChildAt(i));}
     }
     private android.graphics.drawable.Drawable paletteIcon(int drawable){
         android.graphics.drawable.Drawable d=requireContext().getDrawable(drawable);
-        if(d!=null){d=d.mutate();d.setTint(requireContext().getColor(R.color.foundry_primary));}
+        if(d!=null){d=d.mutate();d.setTint(FoundryLocalAppearance.visibleAccent(requireContext(),FoundryLocalAppearance.color(requireContext(),R.color.foundry_surface)));}
         return d;
     }
     private void icon(Preference p,int drawable){if(p!=null){p.setIcon(paletteIcon(drawable));p.setIconSpaceReserved(true);}}
@@ -132,13 +158,9 @@ public class ModernSettingsFragment extends PreferenceFragmentCompat {
     private void summary(String key,String text){Preference p=findPreference(key);if(p!=null)p.setSummary(text);}
     private void categoryIcon(String key,int drawable){
         Preference p=findPreference(key);if(p==null||p.getTitle()==null)return;
-        android.graphics.drawable.Drawable d=paletteIcon(drawable);if(d==null)return;
-        int size=Math.round(20*getResources().getDisplayMetrics().density);d.setBounds(0,0,size,size);
-        android.text.SpannableString title=new android.text.SpannableString("  "+p.getTitle());
-        title.setSpan(new android.text.style.ImageSpan(d,android.text.style.DynamicDrawableSpan.ALIGN_CENTER),0,1,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        p.setTitle(title);
+        p.setLayoutResource(R.layout.foundry_preference_category);p.setIcon(paletteIcon(drawable));p.setIconSpaceReserved(true);
     }
-    private String shizukuSummary(){return ShizukuBridge.status()+"\nConnect through an approved Shizuku service";}
+    private String shizukuSummary(){return ShizukuBridge.status();}
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener rootListener=(shared,key)->{
         if("root_access".equals(key)||"oms_state".equals(key))updateRootStatus();
         if("app_theme".equals(key))updateThemeSummary();
@@ -193,13 +215,13 @@ public class ModernSettingsFragment extends PreferenceFragmentCompat {
         catch(android.content.ActivityNotFoundException e){new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext()).setTitle("Link").setMessage(url).setPositiveButton(android.R.string.ok,null).show();}
     }
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
-    private android.widget.TextView aboutText(String value,int size){android.widget.TextView t=new android.widget.TextView(requireContext());t.setText(value);t.setTextSize(size);t.setTextColor(requireContext().getColor(R.color.foundry_on_surface));t.setPadding(0,dp(4),0,dp(4));return t;}
+    private android.widget.TextView aboutText(String value,int size){android.widget.TextView t=new android.widget.TextView(requireContext());t.setText(value);t.setTextSize(size);t.setTextColor(FoundryLocalAppearance.color(requireContext(),R.color.foundry_on_surface));t.setPadding(0,dp(4),0,dp(4));return t;}
     private com.google.android.material.button.MaterialButton aboutButton(android.widget.LinearLayout group,String label,Runnable task){
-        com.google.android.material.button.MaterialButton b=new com.google.android.material.button.MaterialButton(requireContext());b.setText(label);b.setMinHeight(dp(48));b.setOnClickListener(v->task.run());group.addView(b);return b;
+        com.google.android.material.button.MaterialButton b=new com.google.android.material.button.MaterialButton(requireContext());b.setText(label);b.setMinHeight(dp(48));FoundryLocalAppearance.button(b);b.setOnClickListener(v->task.run());group.addView(b);return b;
     }
     private void showNotes(){
         new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext()).setTitle("What's new • QA "+projekt.substratum.BuildConfig.VERSION_CODE)
-            .setMessage("• Stabilized action button and clearer overlay state diagnostics.\n• Better Manager selection and accessible status rows.\n• CRONCH Palette Lab, local app appearance, true fixture apply/disable.\n• Refreshed settings, navigation and About.\n\nSystem resource policy still applies. Device-test evidence is in the study; QA changes require physical verification.")
+            .setMessage("• Apply exact selected tone to Foundry app appearance.\n• Compact Manager and Priorities with exact details on demand.\n• CULR FORGE local palette editor and signed preview apply/disable.\n• Left-aligned Settings headings, crisp chicken badges and Hot Dog lore link.\n\nSystem resource policy still applies. Device-test evidence is in the study; QA changes require physical verification.")
             .setNeutralButton("Read study",(d,w)->openLink("https://github.com/crabcakes97/substratum/blob/overlay-foundry-modern-qa/docs/CRONCH-OMS-Signature-Lab.md"))
             .setPositiveButton(android.R.string.ok,null).show();
     }
@@ -226,9 +248,15 @@ public class ModernSettingsFragment extends PreferenceFragmentCompat {
             .setNeutralButton("Full source & notices",(d,w)->openLink("https://github.com/crabcakes97/substratum/tree/overlay-foundry-modern-qa/third_party"))
             .setPositiveButton(android.R.string.ok,null).show();
     }
+    private void showLore(){
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext()).setTitle("Foundry lore")
+            .setMessage("Deep beneath the Coop, the Moai guards the Dorito of Immutable Crunch. The Foundry forges new palettes while the Poultry Overlay Service keeps the realm in order.")
+            .setNeutralButton("Open Hot Dog archives",(d,w)->openLink("https://github.com/crabcakes97/CRONCH-Labs/tree/main/hot-dog"))
+            .setPositiveButton(android.R.string.ok,null).show();
+    }
     private void showAbout(){
         android.widget.ScrollView scroll=new android.widget.ScrollView(requireContext());android.widget.LinearLayout content=new android.widget.LinearLayout(requireContext());
-        content.setOrientation(android.widget.LinearLayout.VERTICAL);int pad=dp(16);content.setPadding(pad,pad,pad,pad);scroll.addView(content);
+        content.setOrientation(android.widget.LinearLayout.VERTICAL);int pad=dp(16);content.setPadding(pad,pad,pad,pad);content.setBackgroundColor(FoundryLocalAppearance.color(requireContext(),R.color.foundry_surface));scroll.addView(content);
         android.widget.ImageView icon=new android.widget.ImageView(requireContext());icon.setImageResource(R.mipmap.foundry_launcher);icon.setContentDescription("Overlay Foundry logo");
         content.addView(icon,new android.widget.LinearLayout.LayoutParams(dp(64),dp(64)));
         content.addView(aboutText("Overlay Foundry • QA "+projekt.substratum.BuildConfig.VERSION_CODE,22));
@@ -249,12 +277,10 @@ public class ModernSettingsFragment extends PreferenceFragmentCompat {
         aboutButton(content,"Substratum contributors",()->showList("Substratum contributors",getResources().getStringArray(R.array.substratum_contributors)));
         aboutButton(content,"Layers contributors",()->showList("Layers contributors",getResources().getStringArray(R.array.layers_contributors)));
         aboutButton(content,"Translation contributors",this::showTranslators);
-        aboutButton(content,"Foundry lore",()->new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext()).setTitle("Foundry lore")
-            .setMessage("Deep beneath the Coop, the Moai guards the Dorito of Immutable Crunch. The Foundry forges new palettes while the Poultry Overlay Service keeps the realm in order.")
-            .setPositiveButton(android.R.string.ok,null).show()).setIcon(paletteIcon(R.drawable.foundry_pref_notes));
+        aboutButton(content,"Foundry lore • Hot Dog",this::showLore).setIcon(paletteIcon(R.drawable.foundry_pref_notes));
         aboutButton(content,"Palette editor inspiration • ColorBlendr",()->openLink("https://github.com/Mahmud0808/ColorBlendr"));
         content.addView(aboutText("Palette Lab independently implements local colors. Original code, resources, credits and licenses remain preserved.",13));
         aboutButton(content,"Project & third-party license notices",this::showLicenses);
-        new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext()).setTitle("🐔 About CRONCH Labs").setView(scroll).setPositiveButton(android.R.string.ok,null).show();
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext()).setTitle("About CRONCH Labs").setIcon(R.drawable.foundry_chicken_badge).setView(scroll).setPositiveButton(android.R.string.ok,null).show();
     }
 }

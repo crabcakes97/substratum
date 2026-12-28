@@ -24,8 +24,8 @@ import projekt.substratum.modernoms.OmsReadOnlyProbe;
 public final class FoundryShowcase {
     private FoundryShowcase(){}
     private static int dp(Activity a,int n){return Math.round(n*a.getResources().getDisplayMetrics().density);}
-    private static TextView text(Activity a,String label,int size,boolean bold){TextView v=new TextView(a);v.setText(label);v.setTextSize(size);v.setTextColor(a.getColor(R.color.foundry_on_surface));if(bold)v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return v;}
-    private static MaterialButton button(Activity a,String text){MaterialButton b=new MaterialButton(a);b.setText(text);return b;}
+    private static TextView text(Activity a,String label,int size,boolean bold){TextView v=new TextView(a);v.setText(label);v.setTextSize(size);v.setTextColor(FoundryLocalAppearance.color(a,R.color.foundry_on_surface));if(bold)v.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return v;}
+    private static MaterialButton button(Activity a,String text){MaterialButton b=new MaterialButton(a);b.setText(text);FoundryLocalAppearance.button(b);return b;}
     /** Tap-responsive demo tiles; no radio, torch or system setting is accessed. */
     private static MaterialButton tile(Activity host,LinearLayout parent,String name,boolean initial,Runnable changed){
         MaterialButton tile=button(host,name);tile.setCheckable(true);tile.setChecked(initial);
@@ -37,25 +37,26 @@ public final class FoundryShowcase {
     private static void styleTile(Activity host,MaterialButton tile,String name){
         boolean on=tile.isChecked();
         tile.setText(name+"\n"+(on?"On":"Off"));
-        tile.setTextColor(host.getColor(on?R.color.foundry_on_primary:R.color.foundry_on_surface));
-        tile.setBackgroundTintList(ColorStateList.valueOf(host.getColor(on?R.color.foundry_primary:R.color.foundry_surface_container)));
+        tile.setTextColor(FoundryLocalAppearance.color(host,on?R.color.foundry_on_primary:R.color.foundry_on_variant));
+        tile.setBackgroundTintList(ColorStateList.valueOf(FoundryLocalAppearance.color(host,on?R.color.foundry_primary:R.color.foundry_surface_container)));
         tile.setContentDescription(name+" simulated "+(on?"on":"off"));
     }
     public static void show(Activity host){
         if(host.isFinishing()||host.isDestroyed())return;
+        android.app.Dialog[] dialog={null};
         ScrollView scroll=new ScrollView(host);scroll.setFillViewport(true);
-        LinearLayout content=new LinearLayout(host);content.setOrientation(LinearLayout.VERTICAL);int pad=dp(host,16);content.setPadding(pad,pad,pad,pad);scroll.addView(content);
-        MaterialCardView card=new MaterialCardView(host);card.setRadius(dp(host,22));card.setCardBackgroundColor(host.getColor(R.color.foundry_primary_container));
+        LinearLayout content=new LinearLayout(host);content.setOrientation(LinearLayout.VERTICAL);int pad=dp(host,16);content.setPadding(pad,pad,pad,pad);content.setBackgroundColor(FoundryLocalAppearance.color(host,R.color.foundry_surface));scroll.addView(content);
+        MaterialCardView card=new MaterialCardView(host);card.setRadius(dp(host,22));card.setCardBackgroundColor(FoundryLocalAppearance.color(host,R.color.foundry_primary_container));
         LinearLayout hero=new LinearLayout(host);hero.setOrientation(LinearLayout.VERTICAL);hero.setGravity(Gravity.CENTER);hero.setPadding(pad,pad,pad,pad);card.addView(hero);
         TextView chicken=text(host,"🐔",64,false);hero.addView(chicken);
-        TextView heading=text(host,"CRONCH LABS",24,true);heading.setTextColor(host.getColor(R.color.foundry_on_container));hero.addView(heading);
-        TextView title=text(host,"Material You • interactive showcase",14,false);title.setTextColor(host.getColor(R.color.foundry_on_container));hero.addView(title);
+        TextView heading=text(host,"CRONCH LABS",24,true);heading.setTextColor(FoundryLocalAppearance.color(host,R.color.foundry_on_container));hero.addView(heading);
+        TextView title=text(host,"Material You • interactive showcase",14,false);title.setTextColor(FoundryLocalAppearance.color(host,R.color.foundry_on_container));hero.addView(title);
         content.addView(card,new LinearLayout.LayoutParams(-1,-2));
         TextView info=text(host, "Apply a real overlay to the CRONCH Color Preview target below. The interactive controls farther down demonstrate your Material You palette; simulated system bars remain previews.",14,false);info.setPadding(0,pad,0,dp(host,8));content.addView(info);
         // Real installation path: the existing exact signed public-resource fixture.
         // The host app itself is not a compiler target and no system resources are changed.
         MaterialCardView live=new MaterialCardView(host);live.setRadius(dp(host,18));
-        live.setCardBackgroundColor(host.getColor(R.color.foundry_surface_container));
+        live.setCardBackgroundColor(FoundryLocalAppearance.color(host,R.color.foundry_surface_container));
         LinearLayout realPanel=new LinearLayout(host);realPanel.setOrientation(LinearLayout.VERTICAL);realPanel.setPadding(pad,dp(host,8),pad,dp(host,8));live.addView(realPanel);
         realPanel.addView(text(host,"Real overlay • CRONCH Color Preview",18,true));
         TextView actual=text(host,"Checking installed preview…",14,true);actual.setPadding(0,dp(host,8),0,dp(host,8));realPanel.addView(actual);
@@ -77,8 +78,8 @@ public final class FoundryShowcase {
                 int id=res.getIdentifier("preview_accent","color",FixtureActions.TARGET);
                 if(id==0)throw new IllegalStateException("Missing preview resource");
                 int fill=res.getColor(id,null);
-                actual.setBackgroundColor(fill);actual.setTextColor(androidx.core.graphics.ColorUtils.calculateLuminance(fill)>0.35?Color.BLACK:Color.WHITE);
-                actual.setText("🐔 Target resource readback • "+String.format(java.util.Locale.ROOT,"#%06X",fill&0xffffff));
+                actual.setBackgroundColor(fill);actual.setTextColor(projekt.substratum.modernoms.CronchTonalPalette.contrastInk(fill));
+                actual.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.foundry_chicken_badge,0,0,0);actual.setText("Target resource readback • "+String.format(java.util.Locale.ROOT,"#%06X",fill&0xffffff));
             }catch(Exception e){actual.setText("Readback unavailable here. Open Color Preview to see the actual target.");}
         };
         setup.setOnClickListener(v->FixtureActions.installDialog(host));
@@ -88,20 +89,20 @@ public final class FoundryShowcase {
         open.setOnClickListener(v->ThemeCompilerActions.openPreview(host,FixtureActions.TARGET));
         MaterialButton refresh=button(host,"Refresh target status / readback");refresh.setOnClickListener(v->refreshActual.run());realPanel.addView(refresh);
         refreshActual.run();content.addView(live,new LinearLayout.LayoutParams(-1,-2));
-        MaterialButton palettes=button(host,"🐔 CRONCH Palette Lab • Material You");palettes.setOnClickListener(v->FoundryPaletteEditor.show(host));content.addView(palettes);
+        MaterialButton palettes=button(host,"CULR FORGE");palettes.setIcon(host.getDrawable(R.drawable.foundry_crucible));palettes.setIconTint(null);palettes.setOnClickListener(v->{if(dialog[0]!=null)dialog[0].dismiss();FoundryPaletteEditor.show(host);});content.addView(palettes);
         LinearLayout swatches=new LinearLayout(host);String[] names={"Primary","Secondary","Tertiary"};
         int[] colors={R.color.foundry_primary,R.color.foundry_secondary,R.color.foundry_tertiary};
-        for(int i=0;i<colors.length;i++){int fill=host.getColor(colors[i]);TextView swatch=text(host,names[i]+"\n"+String.format(java.util.Locale.ROOT,"#%06X",fill&0xffffff),12,true);swatch.setGravity(Gravity.CENTER);int ink=androidx.core.graphics.ColorUtils.calculateLuminance(fill)>0.35?Color.BLACK:Color.WHITE;swatch.setTextColor(ink);GradientDrawable bg=new GradientDrawable();bg.setColor(fill);bg.setCornerRadius(dp(host,12));swatch.setBackground(bg);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(host,64),1);lp.setMargins(dp(host,3),0,dp(host,3),0);swatches.addView(swatch,lp);}
+        for(int i=0;i<colors.length;i++){int fill=FoundryLocalAppearance.color(host,colors[i]);TextView swatch=text(host,names[i]+"\n"+String.format(java.util.Locale.ROOT,"#%06X",fill&0xffffff),12,true);swatch.setGravity(Gravity.CENTER);int ink=projekt.substratum.modernoms.CronchTonalPalette.contrastInk(fill);swatch.setTextColor(ink);GradientDrawable bg=new GradientDrawable();bg.setColor(fill);bg.setCornerRadius(dp(host,12));swatch.setBackground(bg);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(host,64),1);lp.setMargins(dp(host,3),0,dp(host,3),0);swatches.addView(swatch,lp);}
         content.addView(swatches);
-        SwitchMaterial toggle=new SwitchMaterial(host);toggle.setText("Show secondary accent");content.addView(toggle);
+        SwitchMaterial toggle=new SwitchMaterial(host);FoundryLocalAppearance.toggle(toggle);toggle.setText("Show secondary accent");content.addView(toggle);
         MaterialCheckBox contrast=new MaterialCheckBox(host);contrast.setText("Bold showcase title");contrast.setChecked(true);content.addView(contrast);
-        Slider slider=new Slider(host);slider.setValueFrom(24);slider.setValueTo(72);slider.setValue(64);content.addView(slider);
+        Slider slider=new Slider(host);FoundryLocalAppearance.slider(slider);slider.setValueFrom(24);slider.setValueTo(72);slider.setValue(64);content.addView(slider);
         slider.addOnChangeListener((v,value,fromUser)->chicken.setTextSize(value));
-        toggle.setOnCheckedChangeListener((v,checked)->{card.setCardBackgroundColor(host.getColor(checked?R.color.foundry_secondary_container:R.color.foundry_primary_container));int ink=host.getColor(checked?R.color.foundry_on_secondary_container:R.color.foundry_on_container);heading.setTextColor(ink);title.setTextColor(ink);});
+        toggle.setOnCheckedChangeListener((v,checked)->{card.setCardBackgroundColor(FoundryLocalAppearance.color(host,checked?R.color.foundry_secondary_container:R.color.foundry_primary_container));int ink=FoundryLocalAppearance.color(host,checked?R.color.foundry_on_secondary_container:R.color.foundry_on_container);heading.setTextColor(ink);title.setTextColor(ink);});
         contrast.setOnCheckedChangeListener((v,checked)->heading.setTypeface(Typeface.DEFAULT,checked?Typeface.BOLD:Typeface.NORMAL));
         TextView sample=text(host,"Quick settings + navigation  •  simulated",16,true);sample.setPadding(0,pad,0,dp(host,6));content.addView(sample);
         TextView localNote=text(host,"Tap switches, quick-setting buttons, and navigation controls. These are in-app previews; no system radios, display or navigation settings are changed.",13,false);content.addView(localNote);
-        MaterialCardView systemPreview=new MaterialCardView(host);systemPreview.setRadius(dp(host,18));systemPreview.setCardBackgroundColor(host.getColor(R.color.foundry_surface_container));
+        MaterialCardView systemPreview=new MaterialCardView(host);systemPreview.setRadius(dp(host,18));systemPreview.setCardBackgroundColor(FoundryLocalAppearance.color(host,R.color.foundry_surface_container));
         LinearLayout panel=new LinearLayout(host);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(host,8),dp(host,12),dp(host,8),dp(host,12));systemPreview.addView(panel);
         TextView status=text(host,"12:34   DEMO   ◔  ▰  87%",13,true);status.setGravity(Gravity.CENTER);panel.addView(status,new LinearLayout.LayoutParams(-1,dp(host,28)));
         LinearLayout firstTiles=new LinearLayout(host);panel.addView(firstTiles);
@@ -112,16 +113,16 @@ public final class FoundryShowcase {
         LinearLayout secondTiles=new LinearLayout(host);panel.addView(secondTiles);
         MaterialButton torch=tile(host,secondTiles,"Torch",false,null);
         MaterialButton darkTile=tile(host,secondTiles,"Dark mode",false,null);
-        darkTile.addOnCheckedChangeListener((v,checked)->systemPreview.setCardBackgroundColor(host.getColor(checked?R.color.foundry_secondary_container:R.color.foundry_surface_container)));
+        darkTile.addOnCheckedChangeListener((v,checked)->systemPreview.setCardBackgroundColor(FoundryLocalAppearance.color(host,checked?R.color.foundry_secondary_container:R.color.foundry_surface_container)));
         TextView brightness=text(host,"Preview brightness",12,false);brightness.setPadding(dp(host,8),dp(host,6),0,0);panel.addView(brightness);
-        Slider light=new Slider(host);light.setValueFrom(0);light.setValueTo(100);light.setValue(65);light.addOnChangeListener((v,value,fromUser)->brightness.setText("Preview brightness: "+Math.round(value)+"%"));panel.addView(light);
-        SwitchMaterial navigationMode=new SwitchMaterial(host);navigationMode.setText("Gesture navigation preview");panel.addView(navigationMode);
+        Slider light=new Slider(host);FoundryLocalAppearance.slider(light);light.setValueFrom(0);light.setValueTo(100);light.setValue(65);light.addOnChangeListener((v,value,fromUser)->brightness.setText("Preview brightness: "+Math.round(value)+"%"));panel.addView(light);
+        SwitchMaterial navigationMode=new SwitchMaterial(host);FoundryLocalAppearance.toggle(navigationMode);navigationMode.setText("Gesture navigation preview");panel.addView(navigationMode);
         LinearLayout nav=new LinearLayout(host);nav.setGravity(Gravity.CENTER);panel.addView(nav,new LinearLayout.LayoutParams(-1,dp(host,58)));
         TextView navStatus=text(host,"Simulated 3-button navigation",12,false);navStatus.setGravity(Gravity.CENTER);panel.addView(navStatus);
         Runnable navRender=()->{
             nav.removeAllViews();
             if(navigationMode.isChecked()){
-                TextView gesture=text(host,"",14,true);GradientDrawable pill=new GradientDrawable();pill.setColor(host.getColor(R.color.foundry_on_surface));pill.setCornerRadius(dp(host,16));gesture.setBackground(pill);gesture.setContentDescription("Simulated gesture navigation pill");nav.addView(gesture,new LinearLayout.LayoutParams(dp(host,98),dp(host,5)));
+                TextView gesture=text(host,"",14,true);GradientDrawable pill=new GradientDrawable();pill.setColor(FoundryLocalAppearance.color(host,R.color.foundry_on_surface));pill.setCornerRadius(dp(host,16));gesture.setBackground(pill);gesture.setContentDescription("Simulated gesture navigation pill");nav.addView(gesture,new LinearLayout.LayoutParams(dp(host,98),dp(host,5)));
                 navStatus.setText("Simulated gesture navigation");
             }else{
                 String[] icons={"‹","○","▢"}, navNames={"Back","Home","Recents"};
@@ -134,8 +135,7 @@ public final class FoundryShowcase {
         MaterialButton reset=button(host,"Reset showcase controls");reset.setOnClickListener(v->{toggle.setChecked(false);contrast.setChecked(true);slider.setValue(64);wifi.setChecked(true);bluetooth.setChecked(false);torch.setChecked(false);darkTile.setChecked(false);light.setValue(65);navigationMode.setChecked(false);statusChanged.run();navRender.run();});content.addView(reset);
         TextView backend=text(host,"Engine: "+(ModernOmsFragment.hasVerifiedOms()?OmsReadOnlyProbe.backend()+" • OMS verified":"Open certification to verify OMS")+
             "\nThe real actions above use the existing signed CRONCH preview target; simulated widgets do not change Android system settings.",13,false);backend.setPadding(0,dp(host,12),0,dp(host,12));content.addView(backend);
-        android.app.Dialog[] dialog={null};
         MaterialButton inspect=button(host,"Inspect live OMS engine");inspect.setOnClickListener(v->{if(dialog[0]!=null)dialog[0].dismiss();host.startActivity(new android.content.Intent(host,OmsDiagnosticsActivity.class));});content.addView(inspect);
-        dialog[0]=new MaterialAlertDialogBuilder(host).setTitle("🐔 CRONCH Labs Showcase").setView(scroll).setPositiveButton(android.R.string.ok,null).show();
+        dialog[0]=new MaterialAlertDialogBuilder(host).setTitle("CRONCH Labs Showcase").setIcon(R.drawable.foundry_chicken_badge).setView(scroll).setPositiveButton(android.R.string.ok,null).show();
     }
 }
