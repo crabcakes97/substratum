@@ -6,8 +6,12 @@ A modernization of **Projekt Substratum**, preserving its original application d
 
 - Original theme cards and circular action sheet: compile/install/apply, enable, disable, per-target color choices and native Manager.
 - Automatic root verification through the user's normal superuser provider; no root bypass. Root-backed install is limited to an explicitly selected, locally compiled, resource-only and independently signature-verified Overlay Foundry APK, using Android's normal PackageManager and OMS. Android retains overlayable and signature policy enforcement.
-- Native Android ARM64 AAPT2 supports **ordinary installed nonsplit targets with public overlayable unqualified scalar resources** (literal colors, dimensions, integers, booleans and simple strings). Protected SystemUI/settings/framework, complex legacy variants and nonpublic policies are not supported. Shizuku/wireless transport is a roadmap item, not implemented. Material You system-owned overlays remain inspection-only; no global palette writes or system palette bypass.
-- **Physical 1026 Moto Android 16 QA:** native AAPT2 compile/sign/install, blue #4C9DFF enabled, disable restored gray #777777, pink #FF77B7 and green #42C878 compiled and enabled, plus root verification. **1027** adds Overlay Foundry branding/icon, original floating action menus, one-confirmation native package install/apply and rollback, and corrected settings. Its new automatic transaction needs a physical test; the previous manual compiler test is not proof of the new transaction or all legacy themes.
+- Native Android ARM64 AAPT2 supports **ordinary installed nonsplit targets with public overlayable unqualified scalar resources** (literal colors, dimensions, integers, booleans and simple strings). Compatibility with protected targets (including SystemUI, Settings and framework resources), complex legacy variants, and additional overlay policies is **under active research**, not yet supported or solved in this build. Android retains its native overlayable and signature authorization rules; future compatibility work will investigate authorized overlayable resources, not bypass these rules. Shizuku/wireless transport is a roadmap item, not implemented.
+- **Physical 1026 Moto Android 16 QA:** native AAPT2 compile/sign/install, blue #4C9DFF enabled, disable restored gray #777777, pink #FF77B7 and green #42C878 compiled and enabled, plus root verification. **1027** adds Overlay Foundry branding/icon, original floating action menus, one-confirmation native package install/apply and rollback, and corrected settings. 1027 has compiled successfully and passed host verification; its new automatic transaction still needs a physical test. The previous manual compiler test is not proof of the new transaction or all legacy themes.
+
+## Material You research
+
+Stock Material You palette behavior and authorized palette customization are being studied separately from APK overlays. System-owned and foreign overlays remain inspection-only in 1027; no global palette writes are implemented. Future work will investigate device-specific authorization, behavior across wallpaper and contrast changes and reboot, and a verified, user-confirmed restore of only the exact overlays created and owned by Foundry. This is research, not a promised or verified feature.
 
 ## Reproducible source-only checkout (development)
 
@@ -19,7 +23,7 @@ This QA branch carries source and original licensed project resources, not a pub
 4. Build ./gradlew :app:assembleDebug; QA is an isolated package and needs its own normal root grant once. The previously installed 1026 app and generated overlay are not overwritten or touched. Disable its old test overlay first if testing the same CRONCH Color Preview target.
 5. Run bash tests/modernoms/run.sh for host core OMS tests and python3 tests/modernoms/check_foundry_stage10.py for source/ELF guards. The native Android runtime still needs a supported physical device.
 
-No package-manager policy bypass, no system partition writes, no root exploit, no restricted overlay targets.
+Current QA scope: no package-manager policy bypass, no system partition writes, no root exploit, and no changes to protected or otherwise unauthorized overlay targets. Broader compatibility remains a research goal subject to native Android authorization and testing.
 
 ## Original Projekt Substratum README and attribution
 
