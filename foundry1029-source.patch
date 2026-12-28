@@ -1,0 +1,2283 @@
+diff --git a/README.md b/README.md
+index c718c427..55ac11fb 100644
+--- a/README.md
++++ b/README.md
+@@ -4,6 +4,8 @@ A modernization of **Projekt Substratum**, preserving its original application d
+ 
+ ## Modern Android QA
+ 
++**1029 source QA:** restores the original five-tab/circular-menu workflow with app-local Material You styling and fixes the Android 16 startup crash found in 1028. The conflicting API-27 theme override is removed and the navigation indicator uses explicit color and shape resources. Host/linked-resource verification is not a physical launch test. See [stage11 notes](docs/foundry-stage11.md).
++
+ - Original theme cards and circular action sheet: compile/install/apply, enable, disable, per-target color choices and native Manager.
+ - Automatic root verification through the user's normal superuser provider; no root bypass. Root-backed install is limited to an explicitly selected, locally compiled, resource-only and independently signature-verified Overlay Foundry APK, using Android's normal PackageManager and OMS. Android retains overlayable and signature policy enforcement.
+ - Native Android ARM64 AAPT2 supports **ordinary installed nonsplit targets with public overlayable unqualified scalar resources** (literal colors, dimensions, integers, booleans and simple strings). Compatibility with protected targets (including SystemUI, Settings and framework resources), complex legacy variants, and additional overlay policies is **under active research**, not yet supported or solved in this build. Android retains its native overlayable and signature authorization rules; future compatibility work will investigate authorized overlayable resources, not bypass these rules. Shizuku/wireless transport is a roadmap item, not implemented.
+@@ -21,7 +23,7 @@ This QA branch carries source and original licensed project resources, not a pub
+ 2. To prepare the Android arm64 compiler binaries locally, install Python 3, curl, dpkg-deb, readelf and **patchelf 0.18.0**, then run: python3 qa/modernoms/bundle-android-aapt2.py /tmp/foundry-native /path/to/patchelf. This downloads the pinned official Termux packages, verifies SHA-256 before extracting, packages the exact dependency closure and emits hashes/redistribution notices. Native source and binary provenance: https://github.com/termux/android-build-tools plus linked upstream providers in the lock and license assets. None of the newly bundled native binaries are committed here; they are reproducible pinned inputs.
+ 3. Optional controlled color fixtures: run python3 qa/modernoms/prepare-local-test-fixtures.py --build-tools "$ANDROID_HOME/build-tools/35.0.0" --android-jar "$ANDROID_HOME/platforms/android-35/android.jar" --java-home "$JAVA_HOME". It builds source-only test fixtures and updates their pins to your independently generated certificate. A fresh development signing key cannot update an earlier private test fixture because Android correctly rejects a mismatched signer.
+ 4. Build ./gradlew :app:assembleDebug; QA is an isolated package and needs its own normal root grant once. The previously installed 1026 app and generated overlay are not overwritten or touched. Disable its old test overlay first if testing the same CRONCH Color Preview target.
+-5. Run bash tests/modernoms/run.sh for host core OMS tests and python3 tests/modernoms/check_foundry_stage10.py for source/ELF guards. The native Android runtime still needs a supported physical device.
++5. Run bash tests/modernoms/run.sh for host core OMS tests and python3 tests/modernoms/check_foundry_stage11.py and python3 tests/modernoms/check_startup_theme.py for source/ELF guards. The native Android runtime still needs a supported physical device.
+ 
+ Current QA scope: no package-manager policy bypass, no system partition writes, no root exploit, and no changes to protected or otherwise unauthorized overlay targets. Broader compatibility remains a research goal subject to native Android authorization and testing.
+ 
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 45107955..d597aed8 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -37,8 +37,8 @@ android {
+         minSdk = 31
+         // Read-only modern QA preview; original manifest retained for reference.
+         targetSdk = 35
+-        versionCode = 1027
+-        versionName = "1027"
++        versionCode = 1029
++        versionName = "1029"
+         buildConfigField("java.util.Date", "buildTime", "new java.util.Date(${(System.getenv("SOURCE_DATE_EPOCH")?.toLongOrNull() ?: 0L) * 1000L}L)")
+         buildConfigField("String", "GIT_HASH", "\"${gitHash()}\"")
+ 
+@@ -63,7 +63,7 @@ android {
+     }
+     buildTypes {
+         getByName("debug") {
+-            applicationIdSuffix = ".cronchqa.stage10"
++            applicationIdSuffix = ".cronchqa.stage11"
+             versionNameSuffix = "-foundry"
+         }
+         getByName("release") {
+@@ -91,7 +91,7 @@ dependencies {
+     implementation("com.android.tools.build:apksig:8.7.3")
+     implementation("com.github.bumptech.glide:glide:4.16.0")
+     implementation("com.github.recruit-lifestyle:FloatingView:2.4.4")
+-    implementation("com.google.android.material:material:1.1.0")
++    implementation("com.google.android.material:material:1.12.0")
+     implementation("com.gordonwong:material-sheet-fab:1.2.1")
+     implementation("com.jaredrummler:animated-svg-view:1.0.6")
+     implementation("com.mikepenz:aboutlibraries:7.0.0@aar") {
+diff --git a/app/src/main/java/projekt/substratum/MainActivity.java b/app/src/main/java/projekt/substratum/MainActivity.java
+index dd574621..95241831 100644
+--- a/app/src/main/java/projekt/substratum/MainActivity.java
++++ b/app/src/main/java/projekt/substratum/MainActivity.java
+@@ -420,9 +420,14 @@ public class MainActivity extends AppCompatActivity implements
+         toolbar=binding.toolbar;bottomBar=binding.bottomBar;
+         setSupportActionBar(toolbar);supportActionBar=getSupportActionBar();
+         prefs.edit().putBoolean("root_access",projekt.substratum.activities.modernoms.ModernOmsFragment.hasVerifiedRoot())
+-            .putBoolean("oms_state",projekt.substratum.activities.modernoms.ModernOmsFragment.hasVerifiedOms())
+-            .putBoolean("grid_layout",true).apply();
++            .putBoolean("oms_state",projekt.substratum.activities.modernoms.ModernOmsFragment.hasVerifiedOms()).apply();
+         bottomBar.setLabelVisibilityMode(LabelVisibilityMode.LABEL_VISIBILITY_LABELED);
++        bottomBar.setItemActiveIndicatorEnabled(true);
++        bottomBar.setItemActiveIndicatorColor(android.content.res.ColorStateList.valueOf(getColor(R.color.foundry_primary_container)));
++        toolbar.setBackgroundColor(getColor(R.color.foundry_surface));
++        actionbarTitle.setTextColor(getColor(R.color.foundry_on_surface));
++        actionbarContent.setTextColor(getColor(R.color.foundry_on_variant));
++        bottomBar.setBackgroundColor(getColor(R.color.foundry_surface_container));
+         bottomBar.setSaveEnabled(false);
+         bottomBar.setOnNavigationItemSelectedListener(i->{openModernTab(i.getItemId());return true;});
+         int selected=state==null?R.id.tab_themes:state.getInt(SELECTED_TAB_ITEM,R.id.tab_themes);
+diff --git a/app/src/main/java/projekt/substratum/activities/modernoms/DeviceThemeCompiler.java b/app/src/main/java/projekt/substratum/activities/modernoms/DeviceThemeCompiler.java
+index 8bad9726..edd1fc39 100644
+--- a/app/src/main/java/projekt/substratum/activities/modernoms/DeviceThemeCompiler.java
++++ b/app/src/main/java/projekt/substratum/activities/modernoms/DeviceThemeCompiler.java
+@@ -16,7 +16,7 @@ import projekt.substratum.modernoms.PublicScalarCompiler;
+ /** Real device-side AAPT2 for literal public resource-map overlays; no root or package-manager writes during compilation. */
+ public final class DeviceThemeCompiler {
+     private DeviceThemeCompiler(){}
+-    private static final String PREFIX="org.cronch.foundry.o";
++    private static final String PREFIX="org.cronch.foundry1028.o";
+     private static final String KEY_ALIAS="foundry_public_overlays_v1";
+     public static final String CAT="org.cronch.generated.public_resources";
+     private static void require(boolean v,String why){if(!v)throw new IllegalArgumentException(why);}
+diff --git a/app/src/main/java/projekt/substratum/activities/modernoms/FixtureActions.java b/app/src/main/java/projekt/substratum/activities/modernoms/FixtureActions.java
+index 5d8c0bda..fb6b4afb 100644
+--- a/app/src/main/java/projekt/substratum/activities/modernoms/FixtureActions.java
++++ b/app/src/main/java/projekt/substratum/activities/modernoms/FixtureActions.java
+@@ -35,11 +35,12 @@ public final class FixtureActions {
+             return ss.length==1&&CERT.equals(hex(MessageDigest.getInstance("SHA-256").digest(ss[0].toByteArray())));
+         }catch(Exception ex){return false;}
+     }
++    public static boolean previewReady(Context c){return verified(c,TARGET)&&verified(c,THEME);}
+     public static boolean ready(Context c){for(String p:PKGS)if(!verified(c,p))return false;return true;}
+     public static String status(Context c){StringBuilder b=new StringBuilder();for(int i=0;i<PKGS.length;i++)b.append(verified(c,PKGS[i])?"✓ ":"○ ").append(FILES[i]).append('\n');return b.toString();}
+     public static void installDialog(Activity host){
+-        String[] rows=new String[3];for(int i=0;i<3;i++)rows[i]=(verified(host,PKGS[i])?"Installed • ":"Install • ")+FILES[i].replace(".apk","");
+-        new AlertDialog.Builder(host).setTitle("CRONCH Purple theme package")
++        String[] rows=new String[3];for(int i=0;i<3;i++)rows[i]=(verified(host,PKGS[i])?"Installed • ":"Install • ")+FILES[i].replace(".apk","")+(i==2?" (optional legacy overlay)":"");
++        new AlertDialog.Builder(host).setTitle("CRONCH Color Preview • two required APKs")
+             .setItems(rows,(d,i)->{if(verified(host,PKGS[i])){Toast.makeText(host,"Already installed and signed correctly",Toast.LENGTH_SHORT).show();return;}install(host,i);})
+             .setNegativeButton(android.R.string.cancel,null).show();
+     }
+diff --git a/app/src/main/java/projekt/substratum/activities/modernoms/LegacyFixtureMigration.java b/app/src/main/java/projekt/substratum/activities/modernoms/LegacyFixtureMigration.java
+new file mode 100644
+index 00000000..64648e8f
+--- /dev/null
++++ b/app/src/main/java/projekt/substratum/activities/modernoms/LegacyFixtureMigration.java
+@@ -0,0 +1,69 @@
++/* CRONCH Labs / crabcakes97; SPDX-License-Identifier: GPL-3.0-or-later */
++package projekt.substratum.activities.modernoms;
++
++import android.app.Activity;
++import android.app.AlertDialog;
++import android.content.Context;
++import android.content.Intent;
++import android.content.pm.ApplicationInfo;
++import android.content.pm.PackageInfo;
++import android.content.pm.PackageManager;
++import android.content.pm.Signature;
++import android.widget.Toast;
++import java.security.MessageDigest;
++import java.util.Locale;
++import projekt.substratum.modernoms.LegacyMigrationPolicy;
++import projekt.substratum.modernoms.OmsInventory;
++
++/** Read-only handoff for the 1026 per-device signer. Never adopts old ownership. */
++public final class LegacyFixtureMigration {
++    private LegacyFixtureMigration(){}
++    private static int user(){return android.os.Process.myUid()/100000;}
++    public static boolean isKnownPrior(OmsInventory.Entry e){return LegacyMigrationPolicy.exactPrior(e,user());}
++    public static boolean canDisablePinnedFixture(Context c,OmsInventory.Entry e){
++        return LegacyMigrationPolicy.exactEnabledFixture(e,user(),FixtureActions.ready(c));
++    }
++    private static String hex(byte[] bytes){
++        StringBuilder out=new StringBuilder();for(byte b:bytes)out.append(String.format(Locale.ROOT,"%02x",b&255));return out.toString();
++    }
++    public static boolean hasTrustedOldManager(Context c){
++        try{
++            PackageInfo p=c.getPackageManager().getPackageInfo(LegacyMigrationPolicy.OLD_1026_APP,PackageManager.GET_SIGNING_CERTIFICATES);
++            if(p.applicationInfo==null||p.signingInfo==null||p.signingInfo.hasMultipleSigners())return false;
++            Signature[] ss=p.signingInfo.getApkContentsSigners();
++            if(ss==null||ss.length!=1)return false;
++            String signer=hex(MessageDigest.getInstance("SHA-256").digest(ss[0].toByteArray()));
++            return LegacyMigrationPolicy.canOpenOldManager(p.packageName,p.getLongVersionCode(),signer,ss.length,
++                (p.applicationInfo.flags&(ApplicationInfo.FLAG_SYSTEM|ApplicationInfo.FLAG_UPDATED_SYSTEM_APP))!=0);
++        }catch(Exception ex){return false;}
++    }
++    private static void openOriginal(Activity host){
++        if(!hasTrustedOldManager(host)){Toast.makeText(host,"Original 1026 manager is missing or its signer does not verify.",Toast.LENGTH_LONG).show();return;}
++        Intent i=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
++        i.setComponent(new android.content.ComponentName(LegacyMigrationPolicy.OLD_1026_APP,"projekt.substratum.MainActivity"));
++        if(i.resolveActivity(host.getPackageManager())==null){Toast.makeText(host,"Cannot open the verified 1026 manager.",Toast.LENGTH_LONG).show();return;}
++        i.putExtra("launch_manager_fragment",true);
++        try{host.startActivity(i);}catch(Exception e){Toast.makeText(host,"Cannot open original manager.",Toast.LENGTH_LONG).show();}
++    }
++    public static void showPriorHelp(Activity host,OmsInventory.Entry e){
++        if(!isKnownPrior(e))return;
++        String message="Only the exact earlier CRONCH Color Preview test overlay is recognized: "+e.packageName+
++            "\n\nIts device-generated signing key and ownership record belong to the original 1026 app. This version does not inherit that key or record and cannot independently verify the old overlay's signer. No direct change will be made. "+
++            "Open the verified 1026 manager, select this exact overlay, and disable it. Return to Foundry to refresh its native state. Do not uninstall the original manager or disable unrelated overlays.";
++        AlertDialog.Builder d=new AlertDialog.Builder(host).setTitle("Previous QA overlay • safe handoff").setMessage(message);
++        if(hasTrustedOldManager(host))d.setPositiveButton("Open verified 1026 Manager",(dialog,w)->openOriginal(host)).setNegativeButton(android.R.string.cancel,null);
++        else d.setPositiveButton(android.R.string.ok,null);
++        d.show();
++    }
++    /** The precompiled fixture is an independently pinned exact package. */
++    public static void disablePinnedFixture(Activity host,OmsInventory.Entry e,Runnable refreshed){
++        if(!canDisablePinnedFixture(host,e)){
++            new AlertDialog.Builder(host).setTitle("Fixture not verified")
++                .setMessage("Only the exact enabled, signed original Color Preview fixture for this Android user can be disabled here.")
++                .setPositiveButton(android.R.string.ok,null).show();return;
++        }
++        // Existing confirmation and fresh signature/native-state checks; disable
++        // only, no adoption, enable, package update or uninstallation.
++        FixtureActions.changeDialog(host,false,refreshed);
++    }
++}
+diff --git a/app/src/main/java/projekt/substratum/activities/modernoms/ModernOmsFragment.java b/app/src/main/java/projekt/substratum/activities/modernoms/ModernOmsFragment.java
+index 80021dfc..35380b4c 100644
+--- a/app/src/main/java/projekt/substratum/activities/modernoms/ModernOmsFragment.java
++++ b/app/src/main/java/projekt/substratum/activities/modernoms/ModernOmsFragment.java
+@@ -100,6 +100,8 @@ public final class ModernOmsFragment extends Fragment {
+             root.findViewById(R.id.select_all).setVisibility(View.GONE);
+             managerFab=root.findViewById(R.id.apply_fab);
+             androidx.cardview.widget.CardView sheet=root.findViewById(R.id.fab_sheet);
++            sheet.setRadius(24*getResources().getDisplayMetrics().density);
++            managerFab.setImageTintList(android.content.res.ColorStateList.valueOf(requireContext().getColor(R.color.foundry_on_container)));
+             com.gordonwong.materialsheetfab.DimOverlayFrameLayout dim=root.findViewById(R.id.overlay);
+             managerSheet=new com.gordonwong.materialsheetfab.MaterialSheetFab<>(managerFab,sheet,dim,
+                 requireContext().getColor(R.color.fab_menu_background_card),requireContext().getColor(R.color.fab_background_color));
+@@ -155,7 +157,8 @@ public final class ModernOmsFragment extends Fragment {
+         if(e.protectedTarget())return "Platform / Material You target • inspection only";
+         if(FixtureActions.OVERLAY.equals(e.packageName)&&FixtureActions.TARGET.equals(e.target)&&FixtureActions.ready(context))return "Original signed test fixture";
+         if(DeviceThemeCompiler.verifiedInstalled(context,e.packageName,e.target))return "Foundry verified";
+-        if(e.packageName.startsWith("org.cronch.generated.o"))return "Earlier QA app-owned • inspection only";
++        if(LegacyFixtureMigration.isKnownPrior(e))return "Tap to open original verified 1026 Manager";
++        if(e.packageName.startsWith("org.cronch.generated.o")||e.packageName.startsWith("org.cronch.foundry.o"))return "Earlier QA overlay • inspection only";
+         try{
+             ApplicationInfo a=context.getPackageManager().getApplicationInfo(e.packageName,0);
+             if((a.flags&(ApplicationInfo.FLAG_SYSTEM|ApplicationInfo.FLAG_UPDATED_SYSTEM_APP))!=0)return "System / OEM • inspection only";
+@@ -165,6 +168,7 @@ public final class ModernOmsFragment extends Fragment {
+     private boolean installedThemeOverlay(OmsInventory.Entry e){
+         // Filter based on actual theme metadata, never package-name heuristics alone.
+         if(e.fabricatedName!=null)return false;
++        if(LegacyFixtureMigration.isKnownPrior(e))return true;
+         if(FixtureActions.OVERLAY.equals(e.packageName)&&FixtureActions.TARGET.equals(e.target)&&FixtureActions.ready(requireContext()))return true;
+         if(DeviceThemeCompiler.verifiedInstalled(requireContext(),e.packageName,e.target))return true;
+         try{ApplicationInfo info=requireContext().getPackageManager().getApplicationInfo(e.packageName,PackageManager.GET_META_DATA);
+@@ -208,14 +212,27 @@ public final class ModernOmsFragment extends Fragment {
+             @NonNull @Override public Row onCreateViewHolder(@NonNull ViewGroup vg,int t){return new Row(LayoutInflater.from(vg.getContext()).inflate(R.layout.manager_item,vg,false));}
+             @Override public int getItemCount(){return rows.size();}
+             @Override public void onBindViewHolder(@NonNull Row holder,int n){
+-                OmsInventory.Entry e=rows.get(n);holder.name.setText(e.identifier());
++                OmsInventory.Entry e=rows.get(n);
++                String title=e.identifier(),targetLabel=e.target;
++                try{
++                    ApplicationInfo info=requireContext().getPackageManager().getApplicationInfo(e.target,0);
++                    targetLabel=requireContext().getPackageManager().getApplicationLabel(info).toString();
++                    holder.icon.setImageDrawable(requireContext().getPackageManager().getApplicationIcon(info));
++                }catch(Exception ignored){holder.icon.setImageResource(R.drawable.default_overlay_icon);}
++                if(FixtureActions.OVERLAY.equals(e.packageName)&&FixtureActions.TARGET.equals(e.target))title="CRONCH Purple • original fixture";
++                else if(FixtureActions.TARGET.equals(e.target)&&DeviceThemeCompiler.verifiedInstalled(requireContext(),e.packageName,e.target)){
++                    try{DeviceThemeCompiler.InstalledRecord rec=DeviceThemeCompiler.installedRecord(requireContext(),e.packageName);
++                        String hex=rec==null?null:rec.values.get("color/preview_accent");title="CRONCH Color Preview"+(hex==null?"":" • "+hex);}catch(Exception ignored){}
++                }else if(FixtureActions.TARGET.equals(e.target)&&(e.packageName.startsWith("org.cronch.generated.o")||e.packageName.startsWith("org.cronch.foundry.o")))title="Earlier CRONCH preview overlay";
++                holder.name.setText(title);
+                 boolean can=manager&&actionable(e);
+-                holder.desc.setText(e.target+" • "+e.state+" • "+inspectionLabel(requireContext(),e));
++                holder.desc.setText(targetLabel+" • "+e.state+"\n"+inspectionLabel(requireContext(),e));
+                 holder.checkbox.setOnCheckedChangeListener(null);
+                 holder.checkbox.setVisibility(can?View.VISIBLE:View.GONE);
+                 holder.checkbox.setChecked(can&&selectedOverlay!=null&&e.identifier().equals(selectedOverlay.identifier()));
+                 holder.checkbox.setOnCheckedChangeListener((button,checked)->{if(can){if(checked)selectManager(e);else if(selectedOverlay!=null&&e.identifier().equals(selectedOverlay.identifier())){selectedOverlay=null;managerFab.hide();}}});
+                 holder.itemView.setOnClickListener(v->{
++                    if(manager&&LegacyFixtureMigration.isKnownPrior(e)){LegacyFixtureMigration.showPriorHelp(requireActivity(),e);return;}
+                     if(can){selectManager(e);return;}
+                     AlertDialog.Builder d=new AlertDialog.Builder(requireContext()).setTitle(e.identifier())
+                         .setMessage("Target: "+e.target+"\nState: "+e.state+"\nAndroid user: "+e.user+"\n"+inspectionLabel(requireContext(),e));
+@@ -264,8 +281,9 @@ public final class ModernOmsFragment extends Fragment {
+         FixtureActions.changeDialog(requireActivity(),enable,()->{if(isAdded())scan(true);});
+     }
+     private static final class Row extends RecyclerView.ViewHolder{
+-        final TextView name,desc;final CheckBox checkbox;
+-        Row(View v){super(v);name=v.findViewById(R.id.tvName);desc=v.findViewById(R.id.desc);checkbox=v.findViewById(R.id.chkSelected);
++        final TextView name,desc;final CheckBox checkbox;final ImageView icon;
++        Row(View v){super(v);name=v.findViewById(R.id.tvName);desc=v.findViewById(R.id.desc);checkbox=v.findViewById(R.id.chkSelected);icon=v.findViewById(R.id.app_icon);
++            View sub=v.findViewById(R.id.app_icon_sub);if(sub!=null)sub.setVisibility(View.GONE);
+             for(int id:new int[]{R.id.type1a,R.id.type1b,R.id.type1c,R.id.type2,R.id.type3,R.id.type4}){View item=v.findViewById(id);if(item!=null)item.setVisibility(View.GONE);}
+         }
+     }
+diff --git a/app/src/main/java/projekt/substratum/activities/modernoms/ModernSettingsFragment.java b/app/src/main/java/projekt/substratum/activities/modernoms/ModernSettingsFragment.java
+index 81dd3834..e18bd532 100644
+--- a/app/src/main/java/projekt/substratum/activities/modernoms/ModernSettingsFragment.java
++++ b/app/src/main/java/projekt/substratum/activities/modernoms/ModernSettingsFragment.java
+@@ -10,7 +10,7 @@ import android.os.Bundle;
+ import android.provider.Settings;
+ import android.view.View;
+ import androidx.appcompat.app.AppCompatDelegate;
+-import androidx.preference.CheckBoxPreference;
++import androidx.preference.SwitchPreferenceCompat;
+ import androidx.preference.Preference;
+ import androidx.preference.PreferenceCategory;
+ import androidx.preference.PreferenceFragmentCompat;
+@@ -20,7 +20,7 @@ public class ModernSettingsFragment extends PreferenceFragmentCompat {
+     @Override public void onCreatePreferences(Bundle state,String key) {
+         setPreferencesFromResource(R.xml.preference_fragment,key);
+         Preference about=findPreference("about_substratum");
+-        if(about!=null){about.setTitle("Overlay Foundry version");about.setSummary("Overlay Foundry 1027 • CRONCH Labs / crabcakes97");about.setIcon(R.mipmap.foundry_launcher);
++        if(about!=null){about.setTitle("Overlay Foundry version");about.setSummary("Overlay Foundry 1028 • CRONCH Labs / crabcakes97");about.setIcon(R.mipmap.foundry_launcher);
+             about.setOnPreferenceClickListener(p->{showAbout();return true;});}
+         Preference platform=findPreference("system_platform");
+         if(platform!=null)platform.setSummary("Android "+Build.VERSION.RELEASE+" / API "+Build.VERSION.SDK_INT+"\n"+Build.MANUFACTURER+" "+Build.MODEL);
+@@ -31,7 +31,7 @@ public class ModernSettingsFragment extends PreferenceFragmentCompat {
+             Uri.parse("package:"+requireContext().getPackageName()))));
+         click("app_theme",this::showThemeSheet);
+         updateThemeSummary();
+-        click("grid_style_cards_count",()->new AlertDialog.Builder(requireContext()).setTitle(R.string.grid_size_title)
++        click("grid_style_cards_count",()->new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.grid_size_title)
+             .setItems(new String[]{"1 column","2 columns","3 columns"},(d,which)->{
+                 getPreferenceManager().getSharedPreferences().edit().putInt("grid_style_cards_count",which+1).apply();
+                 updateGridSummary();
+@@ -40,7 +40,7 @@ public class ModernSettingsFragment extends PreferenceFragmentCompat {
+         Preference shizuku=findPreference("about_andromeda");
+         if(shizuku!=null){shizuku.setTitle("Shizuku • Wireless OMS");shizuku.setSummary("Upcoming • Android 11+ wireless debugging");
+             shizuku.setVisible(true);shizuku.setEnabled(true);
+-            shizuku.setOnPreferenceClickListener(item->{new AlertDialog.Builder(requireContext())
++            shizuku.setOnPreferenceClickListener(item->{new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+                 .setTitle("Shizuku • Wireless OMS").setMessage("Feature preview — planned connection through Android wireless debugging and user-approved pairing. Root is the current working transport. Shizuku integration is not yet available.")
+                 .setPositiveButton(android.R.string.ok,null).show();return true;});}
+         Preference status=findPreference("system_status");
+@@ -61,7 +61,7 @@ public class ModernSettingsFragment extends PreferenceFragmentCompat {
+         }
+         PreferenceCategory cronch=new PreferenceCategory(requireContext());cronch.setTitle("CRONCH Labs");
+         getPreferenceScreen().addPreference(cronch);
+-        CheckBoxPreference inventory=new CheckBoxPreference(requireContext());
++        SwitchPreferenceCompat inventory=new SwitchPreferenceCompat(requireContext());
+         inventory.setKey("cronch_all_overlays");inventory.setTitle("Show system overlay inventory");
+         inventory.setSummary("Include OEM, Material You and carrier overlays in Manager for inspection");
+         inventory.setDefaultValue(false);cronch.addPreference(inventory);
+@@ -69,7 +69,7 @@ public class ModernSettingsFragment extends PreferenceFragmentCompat {
+         diagnostics.setSummary("Service, help, list and root checks");
+         cronch.addPreference(diagnostics);diagnostics.setOnPreferenceClickListener(p->{
+             startActivity(new Intent(requireContext(),OmsDiagnosticsActivity.class));return true;});
+-        Preference fixture=new Preference(requireContext());fixture.setTitle("CRONCH Purple test theme");fixture.setSummary("Install and manage the signed color preview fixture");
++        Preference fixture=new Preference(requireContext());fixture.setTitle("CRONCH Color Preview kit");fixture.setSummary("Manage the signed preview target and five built-in presets");
+         cronch.addPreference(fixture);fixture.setOnPreferenceClickListener(p->{ThemeCompilerActions.show(requireActivity(),FixtureActions.THEME,FixtureActions.TARGET);return true;});
+         Preference install=new Preference(requireContext());install.setTitle("Install theme / overlay APK");
+         install.setSummary("Choose a local APK; Android confirms installation.");
+@@ -87,7 +87,7 @@ public class ModernSettingsFragment extends PreferenceFragmentCompat {
+         Preference p=findPreference("app_theme");if(p==null)return;
+         String selected=getPreferenceManager().getSharedPreferences().getString("app_theme","auto");
+         int label="dark".equals(selected)?R.string.app_theme_dark:"light".equals(selected)?R.string.app_theme_disabled:R.string.app_theme_auto;
+-        p.setSummary(getString(R.string.app_theme_text,getString(label)));
++        p.setSummary(getString(R.string.app_theme_text,getString(label))+" • Material You app colors");
+     }
+     private void updateGridSummary(){
+         Preference p=findPreference("grid_style_cards_count");if(p!=null)p.setSummary(getString(R.string.grid_size_text,getPreferenceManager().getSharedPreferences().getInt("grid_style_cards_count",1),1));
+@@ -123,22 +123,22 @@ public class ModernSettingsFragment extends PreferenceFragmentCompat {
+         Preference p=findPreference(key);if(p!=null)p.setOnPreferenceClickListener(item->{action.run();return true;});
+     }
+     private void showNotes(){
+-        new AlertDialog.Builder(requireContext()).setTitle("CRONCH Labs 🐔")
+-            .setMessage("Original Substratum dashboard, theme cards and preference assets restored. Purple-and-amber Foundry icon, original circular theme menu, and one-confirmation native package-manager install/apply for locally compiled overlays. Build 1026 physically compiled, signed, installed, enabled and disabled blue, pink and green on Moto Android 16; this new automatic transaction still requires device validation.\n\n"
++        new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext()).setTitle("CRONCH Labs 🐔")
++            .setMessage("Material You app-side dynamic colors, rounded theme cards and compact artwork, original navigation and circular theme menu, and one-confirmation native install/apply for locally compiled overlays. Five presets use the same controlled preview target. Build 1026 physically compiled, signed, installed, enabled and disabled blue, pink and green on Moto Android 16; this new automatic transaction still requires device validation.\n\n"
+               +"Original Projekt Substratum developers, Layers contributors and translators retained. Modernization by CRONCH Labs / crabcakes97. GPL-3.0-or-later.\n\n"
+               +"System theme policy remains enforced. Legacy Andromeda, Sungstratum and Interfacer automation is not used. General legacy formats remain in development; modern public scalar values can use the on-device compiler.")
+             .setPositiveButton(android.R.string.ok,null).show();
+     }
+     private void showAbout(){
+         View v=getLayoutInflater().inflate(R.layout.about_substratum_sheet_dialog,null);
+-        v.findViewById(R.id.contributors).setOnClickListener(w->new AlertDialog.Builder(requireContext()).setTitle("Contributors")
++        v.findViewById(R.id.contributors).setOnClickListener(w->new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext()).setTitle("Contributors")
+             .setItems(getResources().getStringArray(R.array.substratum_contributors),null).setPositiveButton(android.R.string.ok,null).show());
+-        v.findViewById(R.id.layers_contributors).setOnClickListener(w->new AlertDialog.Builder(requireContext()).setTitle("Layers contributors")
++        v.findViewById(R.id.layers_contributors).setOnClickListener(w->new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext()).setTitle("Layers contributors")
+             .setItems(getResources().getStringArray(R.array.layers_contributors),null).setPositiveButton(android.R.string.ok,null).show());
+         v.findViewById(R.id.github_source).setOnClickListener(w->startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/crabcakes97/substratum"))));
+         v.findViewById(R.id.team).setOnClickListener(w->showNotes());
+         v.findViewById(R.id.translators).setOnClickListener(w->showNotes());
+-        new AlertDialog.Builder(requireContext()).setTitle("Overlay Foundry by CRONCH Labs").setView(v)
++        new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext()).setTitle("Overlay Foundry by CRONCH Labs").setView(v)
+             .setPositiveButton(android.R.string.ok,null).show();
+     }
+ }
+diff --git a/app/src/main/java/projekt/substratum/activities/modernoms/ModernThemeActivity.java b/app/src/main/java/projekt/substratum/activities/modernoms/ModernThemeActivity.java
+index a16c7eef..5813a0d9 100644
+--- a/app/src/main/java/projekt/substratum/activities/modernoms/ModernThemeActivity.java
++++ b/app/src/main/java/projekt/substratum/activities/modernoms/ModernThemeActivity.java
+@@ -2,6 +2,14 @@
+ package projekt.substratum.activities.modernoms;
+ import android.os.Bundle;
+ import android.content.pm.ResolveInfo;
++import android.content.res.ColorStateList;
++import android.content.res.Configuration;
++import android.graphics.*;
++import android.graphics.drawable.*;
++import androidx.core.graphics.ColorUtils;
++import androidx.core.widget.CompoundButtonCompat;
++import com.google.android.material.card.MaterialCardView;
++import com.google.android.material.appbar.CollapsingToolbarLayout;
+ import android.view.*;
+ import android.widget.*;
+ import androidx.appcompat.app.AppCompatActivity;
+@@ -23,25 +31,65 @@ public final class ModernThemeActivity extends AppCompatActivity {
+     private final List<String> targets=new ArrayList<>(),extras=new ArrayList<>();
+     private final Map<String,Integer> choices=new HashMap<>();
+     private final Map<String,String> status=new HashMap<>();
++    private final Map<String,projekt.substratum.modernoms.OmsInventory.Entry> knownConflicts=new HashMap<>();
+     private MaterialSheetFab<FloatingActionMenu> actionSheet;
+     private RecyclerView recycler;private FloatingActionMenu fab;private boolean loading,refreshAgain;
+-    private TextView selectionText;
++    private TextView selectionText,heroKicker;
++    private ImageView heroImage,heroPreview;
++    private CollapsingToolbarLayout collapsing;
++    private Palette palette;
++    private String themeName;
++    private static final String[] PRESETS={"CRONCH Purple","CRONCH Blue","CRONCH Rose","CRONCH Green","CRONCH Amber"};
++    private static final int[] SWATCHES={0xFFC59BFF,0xFF4C9DFF,0xFFFF77B7,0xFF42C878,0xFFFFC04C};
++    private static final int[] PRESET_ART={R.drawable.foundry_palette_purple,R.drawable.foundry_palette_blue,R.drawable.foundry_palette_rose,R.drawable.foundry_palette_green,R.drawable.foundry_palette_amber};
+     @Override protected void onCreate(Bundle state){
+         super.onCreate(state);
+         theme=getIntent().getStringExtra("theme_package");String name=getIntent().getStringExtra("theme_name");
+         boolean valid=false;
+         if(theme!=null)for(ResolveInfo info:Packages.getThemes(this))if(theme.equals(info.activityInfo.packageName))valid=true;
+         if(!valid){finish();return;}
+-        setContentView(R.layout.information_activity);
+-        Toolbar toolbar=findViewById(R.id.toolbar);toolbar.setTitle(name);setSupportActionBar(toolbar);
++        themeName=name!=null&&!name.trim().isEmpty()?name:Packages.getPackageName(this,theme);
++        palette=new Palette(this);
++        setContentView(R.layout.foundry_theme_detail);
++        View root=findViewById(R.id.coordinator_layout);
++        root.setBackgroundColor(palette.surface);
++        // Android 15/16 edge-to-edge: neither the top title nor bottom FAB may
++        // sit underneath status, navigation or display cutout insets.
++        getWindow().setDecorFitsSystemWindows(false);
++        getWindow().setStatusBarColor(Color.TRANSPARENT);
++        getWindow().setNavigationBarColor(Color.TRANSPARENT);
++        WindowInsetsController controller=getWindow().getInsetsController();
++        if(controller!=null){
++            int mask=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
++            controller.setSystemBarsAppearance(palette.dark?0:mask,mask);
++        }
++        root.setOnApplyWindowInsetsListener((v,insets)->{
++            Insets safe=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
++            v.setPadding(safe.left,safe.top,safe.right,safe.bottom);
++            return WindowInsets.CONSUMED;
++        });
++        root.requestApplyInsets();
++        Toolbar toolbar=findViewById(R.id.toolbar);setSupportActionBar(toolbar);
+         if(getSupportActionBar()!=null)getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+         toolbar.setNavigationOnClickListener(v->onBackPressed());
+-        if(getSupportActionBar()!=null)getSupportActionBar().setTitle(name);
+-        ((com.google.android.material.appbar.CollapsingToolbarLayout)findViewById(R.id.collapsing_toolbar_tabbed_layout)).setTitle(name);
+-        ((ImageView)findViewById(R.id.heroImage)).setImageDrawable(Packages.getPackageHeroImage(this,theme,false));
++        if(toolbar.getNavigationIcon()!=null)toolbar.getNavigationIcon().mutate().setTint(Color.WHITE);
++        toolbar.setTitleTextColor(Color.WHITE);
++        collapsing=findViewById(R.id.collapsing_toolbar_tabbed_layout);
++        collapsing.setExpandedTitleColor(Color.WHITE);
++        collapsing.setCollapsedTitleTextColor(Color.WHITE);
++        collapsing.setContentScrimColor(0xff201b35);
++        heroImage=findViewById(R.id.heroImage);heroPreview=findViewById(R.id.foundry_hero_preview);heroKicker=findViewById(R.id.foundry_hero_kicker);
++        heroImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
+         com.gordonwong.materialsheetfab.DimOverlayFrameLayout dim=findViewById(R.id.overlay);androidx.cardview.widget.CardView sheet=findViewById(R.id.fab_sheet);
++        sheet.setCardBackgroundColor(palette.card);
++        ((TextView)findViewById(R.id.foundry_sheet_title)).setTextColor(palette.foreground);
+         fab=findViewById(R.id.apply_fab);
++        fab.setBackgroundTintList(ColorStateList.valueOf(palette.accent));
++        fab.setImageTintList(ColorStateList.valueOf(contrastOn(palette.accent)));
+         ViewPager pager=findViewById(R.id.viewpager);TabLayout tabs=findViewById(R.id.tabs);
++        tabs.setBackgroundColor(palette.surface);
++        tabs.setTabTextColors(palette.secondary,palette.accent);
++        tabs.setSelectedTabIndicatorColor(palette.accent);
+         try{android.content.res.AssetManager assets=getPackageManager().getResourcesForApplication(theme).getAssets();
+             String[] found=assets.list("overlays");
+             if(found!=null)for(String x:found)if(x.matches("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+"))targets.add(x);
+@@ -50,8 +98,12 @@ public final class ModernThemeActivity extends AppCompatActivity {
+         if(!targets.isEmpty()){
+             selected=state==null?targets.get(0):state.getString("foundry_target",targets.get(0));
+             if(!targets.contains(selected))selected=targets.get(0);
++            if(ThemeCompilerActions.isFixture(theme,selected)){
++                int preset=state==null?getIntent().getIntExtra("fixture_color_index",0):state.getInt("foundry_color",0);
++                choices.put(selected,clampChoice(preset));
++            }
+             fab.show();
+-            actionSheet=new MaterialSheetFab<>(fab,sheet,dim,getColor(R.color.fab_menu_background_card),getColor(R.color.fab_background_color));
++            actionSheet=new MaterialSheetFab<>(fab,sheet,dim,palette.card,palette.accent);
+             fab.setOnClickListener(v->{if(selected!=null)actionSheet.showSheet();});
+             // Reuse original circular menu rows/icons. Legacy swap/exclusive operations
+             // are intentionally not exposed: they would change unrelated overlays.
+@@ -66,6 +118,7 @@ public final class ModernThemeActivity extends AppCompatActivity {
+             fab.hide();dim.setVisibility(View.GONE);
+             if(sheet.getParent() instanceof View)((View)sheet.getParent()).setVisibility(View.GONE);
+         }
++        updateHero();
+         pager.addOnPageChangeListener(new ViewPager.SimpleOnPageChangeListener(){
+             @Override public void onPageSelected(int n){if(n==0&&!targets.isEmpty())fab.show();else if(actionSheet!=null){actionSheet.hideSheet();fab.hide();}}
+         });
+@@ -75,44 +128,23 @@ public final class ModernThemeActivity extends AppCompatActivity {
+             public boolean isViewFromObject(View v,Object obj){return v==obj;}
+             @Override public Object instantiateItem(ViewGroup group,int pos){
+                 if(pos!=0||targets.isEmpty()){
+-                    ListView list=new ListView(ModernThemeActivity.this);List<String> rows=pos==0?targets:extras;
+-                    if(rows.isEmpty())rows=Collections.singletonList(pos==0?"No overlay assets found":"No extra assets found");
+-                    list.setAdapter(new ArrayAdapter<>(ModernThemeActivity.this,android.R.layout.simple_list_item_1,rows));
+-                    group.addView(list);return list;
++                    View info=infoPage(pos==0);
++                    group.addView(info);return info;
+                 }
+-                View page=getLayoutInflater().inflate(R.layout.tab_overlays,group,false);
+-                page.findViewById(R.id.header_loading_bar).setVisibility(View.GONE);
+-                page.findViewById(R.id.type3_spinner).setVisibility(View.GONE);
+-                page.findViewById(R.id.toggle_all_overlays).setVisibility(View.GONE);
+-                selectionText=page.findViewById(R.id.toggle_all_overlays_text);updateSelectionText();
++                View page=getLayoutInflater().inflate(R.layout.foundry_target_page,group,false);
++                page.setBackgroundColor(palette.surface);
++                selectionText=page.findViewById(R.id.toggle_all_overlays_text);
++                selectionText.setTextColor(palette.secondary);updateSelectionText();
+                 recycler=page.findViewById(R.id.overlayRecyclerView);
+                 recycler.setLayoutManager(new LinearLayoutManager(ModernThemeActivity.this));
+                 androidx.swiperefreshlayout.widget.SwipeRefreshLayout refresh=page.findViewById(R.id.swipeRefreshLayout);
+                 recycler.setAdapter(new RecyclerView.Adapter<TargetRow>(){
+                     @androidx.annotation.NonNull @Override public TargetRow onCreateViewHolder(@androidx.annotation.NonNull ViewGroup parent,int type){
+-                        return new TargetRow(getLayoutInflater().inflate(R.layout.tab_overlays_item,parent,false));
++                        return new TargetRow(getLayoutInflater().inflate(R.layout.foundry_target_card,parent,false));
+                     }
+                     @Override public int getItemCount(){return targets.size();}
+                     @Override public void onBindViewHolder(@androidx.annotation.NonNull TargetRow row,int index){
+-                        String target=targets.get(index);row.name.setText(target);row.desc.setText(target);
+-                        try{android.content.pm.ApplicationInfo info=getPackageManager().getApplicationInfo(target,0);
+-                            row.name.setText(getPackageManager().getApplicationLabel(info));row.icon.setImageDrawable(getPackageManager().getApplicationIcon(info));}
+-                        catch(Exception e){row.desc.setText("Target unavailable: "+target);}
+-                        row.state.setText(status.getOrDefault(target,"Checking native overlay state…"));
+-                        row.checkbox.setOnCheckedChangeListener(null);row.checkbox.setChecked(target.equals(selected));
+-                        row.checkbox.setOnCheckedChangeListener((button,isChecked)->{if(isChecked)select(target);else if(target.equals(selected)){row.checkbox.setChecked(true);}});
+-                        row.itemView.setOnClickListener(v->select(target));
+-                        if(ThemeCompilerActions.isFixture(theme,target)){
+-                            row.color.setVisibility(View.VISIBLE);
+-                            ArrayAdapter<String> adapter=new ArrayAdapter<>(ModernThemeActivity.this,android.R.layout.simple_spinner_item,ThemeCompilerActions.COLOR_NAMES);
+-                            adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+-                            row.color.setOnItemSelectedListener(null);row.color.setAdapter(adapter);
+-                            row.color.setSelection(choices.getOrDefault(target,0),false);
+-                            row.color.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
+-                                @Override public void onItemSelected(android.widget.AdapterView<?> view,View v,int pos,long id){choices.put(target,pos);}
+-                                @Override public void onNothingSelected(android.widget.AdapterView<?> view){}
+-                            });
+-                        }else row.color.setVisibility(View.GONE);
++                        bindTarget(row,targets.get(index));
+                     }
+                 });
+                 refresh.setOnRefreshListener(()->{refreshStatus();refresh.setRefreshing(false);});
+@@ -123,7 +155,9 @@ public final class ModernThemeActivity extends AppCompatActivity {
+         refreshStatus();
+     }
+     private void bindAction(int id,String title,Runnable action){
+-        TextView row=findViewById(id);row.setText(title);row.setOnClickListener(v->{
++        TextView row=findViewById(id);row.setText(title);row.setTextColor(palette.foreground);
++        row.setCompoundDrawableTintList(ColorStateList.valueOf(palette.accent));
++        row.setOnClickListener(v->{
+             if(actionSheet==null||selected==null)return;
+             actionSheet.setEventListener(new MaterialSheetFabEventListener(){
+                 @Override public void onSheetHidden(){super.onSheetHidden();actionSheet.setEventListener(null);action.run();}
+@@ -135,14 +169,22 @@ public final class ModernThemeActivity extends AppCompatActivity {
+         String color=ThemeCompilerActions.isFixture(theme,selected)?ThemeCompilerActions.COLOR_VALUES[choices.getOrDefault(selected,0)]:null;
+         ThemeCompilerActions.compile(this,theme,selected,color,apply,this::refreshStatus);
+     }
+-    private void select(String target){if(!target.equals(selected)){selected=target;updateSelectionText();if(recycler!=null)recycler.getAdapter().notifyDataSetChanged();}}
+-    private void updateSelectionText(){if(selectionText!=null)selectionText.setText(selected==null?"Select an overlay target":"One target selected • tap circle for actions");}
++    private void select(String target){
++        if(!target.equals(selected)){
++            selected=target;updateSelectionText();updateHero();
++            if(recycler!=null)recycler.getAdapter().notifyDataSetChanged();
++        }
++    }
++    private void updateSelectionText(){
++        if(selectionText!=null)selectionText.setText(selected==null?"Select an overlay target":"1 of "+targets.size()+" targets selected  •  Tap the action circle");
++    }
+     /** Refresh actual selected-target state after each apply or return, from native OMS. */
+     private void refreshStatus(){
+         if(targets.isEmpty()||isFinishing()||isDestroyed())return;
+         if(loading){refreshAgain=true;return;}loading=true;
+         new Thread(()->{
+-            Map<String,String> actual=new HashMap<>();int user=android.os.Process.myUid()/100000;
++            Map<String,String> actual=new HashMap<>();
++            Map<String,projekt.substratum.modernoms.OmsInventory.Entry> recognized=new HashMap<>();int user=android.os.Process.myUid()/100000;
+             OmsReadOnlyProbe.Snapshot scan=OmsReadOnlyProbe.scan(android.os.Build.VERSION.SDK_INT,user,true);
+             for(String target:targets){
+                 if(!scan.caps.rootGranted||!scan.listSucceeded){actual.put(target,"Native inventory unavailable");continue;}
+@@ -151,28 +193,208 @@ public final class ModernThemeActivity extends AppCompatActivity {
+                     for(projekt.substratum.modernoms.OmsInventory.Entry row:scan.inventory){
+                         if(!row.target.equals(target))continue;
+                         if(row.packageName.equals(id)&&row.fabricatedName==null)mine=row;
+-                        if(row.state==projekt.substratum.modernoms.OmsInventory.State.ENABLED&&(row.packageName.startsWith("org.cronch.generated.o")||row.packageName.equals(FixtureActions.OVERLAY)))older=true;
++                        if(row.state==projekt.substratum.modernoms.OmsInventory.State.ENABLED&&(row.packageName.startsWith("org.cronch.generated.o")||row.packageName.startsWith("org.cronch.foundry.o")||row.packageName.equals(FixtureActions.OVERLAY)))older=true;
++                        if(row.state==projekt.substratum.modernoms.OmsInventory.State.ENABLED&&(LegacyFixtureMigration.isKnownPrior(row)||LegacyFixtureMigration.canDisablePinnedFixture(this,row)))recognized.put(target,row);
+                     }
+-                    if(older)actual.put(target,"Older test overlay enabled • disable before applying");
++                    if(older)actual.put(target,recognized.containsKey(target)?"Older test overlay enabled • tap for safe migration":"Older test overlay enabled • disable in its original app");
+                     else if(mine==null)actual.put(target,"Not installed • compile & apply");
+                     else if(!DeviceThemeCompiler.verifiedInstalled(this,id,target))actual.put(target,"Installed but ownership not verified");
+                     else actual.put(target,"Foundry overlay "+mine.state);
+                 }catch(Exception e){actual.put(target,"Native status unavailable: "+e.getMessage());}
+             }
+-            runOnUiThread(()->{loading=false;if(isFinishing()||isDestroyed())return;status.clear();status.putAll(actual);if(recycler!=null)recycler.getAdapter().notifyDataSetChanged();if(refreshAgain){refreshAgain=false;refreshStatus();}});
++            runOnUiThread(()->{loading=false;if(isFinishing()||isDestroyed())return;status.clear();status.putAll(actual);knownConflicts.clear();knownConflicts.putAll(recognized);if(recycler!=null)recycler.getAdapter().notifyDataSetChanged();if(refreshAgain){refreshAgain=false;refreshStatus();}});
+         },"Foundry theme native status").start();
+     }
+     @Override protected void onResume(){super.onResume();if(theme!=null)refreshStatus();}
+-    @Override protected void onSaveInstanceState(Bundle state){state.putString("foundry_target",selected);super.onSaveInstanceState(state);}
++    @Override protected void onSaveInstanceState(Bundle state){
++        state.putString("foundry_target",selected);
++        if(selected!=null)state.putInt("foundry_color",choices.getOrDefault(selected,0));
++        super.onSaveInstanceState(state);
++    }
+     @Override public void onBackPressed(){if(actionSheet!=null&&actionSheet.isSheetVisible()){actionSheet.hideSheet();return;}super.onBackPressed();}
++    private static int clampChoice(int n){return Math.max(0,Math.min(SWATCHES.length-1,n));}
++    private int px(float dp){return Math.round(dp*getResources().getDisplayMetrics().density);}
++    private static int contrastOn(int bg){
++        return ColorUtils.calculateContrast(Color.BLACK,bg)>=ColorUtils.calculateContrast(Color.WHITE,bg)?Color.BLACK:Color.WHITE;
++    }
++    private void updateHero(){
++        if(heroImage==null||collapsing==null)return;
++        boolean fixture=selected!=null&&ThemeCompilerActions.isFixture(theme,selected);
++        int n=clampChoice(choices.getOrDefault(selected,0));
++        int accent=fixture?SWATCHES[n]:palette.accent;
++        String display=fixture?PRESETS[n]:themeName;
++        collapsing.setTitle(display);
++        if(getSupportActionBar()!=null)getSupportActionBar().setTitle(display);
++        heroKicker.setText(fixture?"CRONCH LABS • PREVIEW THEME":"THEME • OVERLAY FOUNDRY");
++        HeroArtwork art=new HeroArtwork(accent);
++        heroPreview.setVisibility(fixture?View.VISIBLE:View.GONE);
++        if(fixture)heroPreview.setImageResource(PRESET_ART[n]);
++        Drawable packaged=fixture?null:Packages.getPackageHeroImage(this,theme,false);
++        if(packaged!=null&&!(packaged instanceof ColorDrawable&&((ColorDrawable)packaged).getColor()==Color.TRANSPARENT)){
++            GradientDrawable shade=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0x80201930,0xc8201930});
++            heroImage.setImageDrawable(new LayerDrawable(new Drawable[]{art,packaged,shade}));
++        }else heroImage.setImageDrawable(art);
++    }
++    private GradientDrawable rounded(int color,int stroke,int widthDp,int radiusDp){
++        GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(px(radiusDp));
++        if(widthDp>0)d.setStroke(px(widthDp),stroke);return d;
++    }
++    private View infoPage(boolean noTargets){
++        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(palette.surface);
++        LinearLayout col=new LinearLayout(this);col.setOrientation(LinearLayout.VERTICAL);
++        col.setPadding(px(16),px(16),px(16),px(28));
++        scroll.addView(col,new ScrollView.LayoutParams(-1,-2));
++        LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);
++        card.setPadding(px(18),px(18),px(18),px(18));card.setBackground(rounded(palette.card,palette.outline,1,22));
++        col.addView(card,new LinearLayout.LayoutParams(-1,-2));
++        TextView heading=new TextView(this);heading.setTextSize(19);heading.setTypeface(null,Typeface.BOLD);heading.setTextColor(palette.foreground);
++        heading.setText(noTargets?"No overlay targets found":themeName);card.addView(heading);
++        TextView body=new TextView(this);body.setTextColor(palette.secondary);body.setTextSize(14);
++        StringBuilder text=new StringBuilder(noTargets?"This installed theme contains no detected overlay assets.":("Installed theme: "+theme+"\n\n"+targets.size()+" target(s) found. Compatibility depends on the target resources and Android's native policy."));
++        if(!noTargets){
++            if(FixtureActions.THEME.equals(theme))text.append("\n\nCRONCH Labs controlled preview theme. Choose a color and compile it for the Color Preview app only.");
++            if(extras.isEmpty())text.append("\n\nNo extra theme assets found.");
++            else for(String entry:extras)text.append("\n\n").append(entry).append(" • assets detected");
++        }
++        body.setText(text);body.setPadding(0,px(10),0,0);card.addView(body);return scroll;
++    }
++    private void bindTarget(TargetRow row,String target){
++        row.boundTarget=target;
++        boolean fixture=ThemeCompilerActions.isFixture(theme,target);
++        boolean active=target.equals(selected);
++        row.name.setText(fixture?"CRONCH Color Preview":target);row.desc.setText(target);
++        if(!fixture)try{
++            android.content.pm.ApplicationInfo info=getPackageManager().getApplicationInfo(target,0);
++            row.name.setText(getPackageManager().getApplicationLabel(info));row.icon.setImageDrawable(getPackageManager().getApplicationIcon(info));
++        }catch(Exception e){row.desc.setText("Target unavailable: "+target);row.icon.setImageResource(R.drawable.default_overlay_icon);}
++        else row.icon.setImageResource(R.mipmap.foundry_launcher);
++        row.name.setTextColor(palette.foreground);row.desc.setTextColor(palette.secondary);
++        row.card.setCardBackgroundColor(palette.card);
++        row.card.setStrokeColor(active?palette.accent:palette.outline);row.card.setStrokeWidth(px(active?2:1));
++        row.card.setRippleColor(ColorStateList.valueOf(ColorUtils.setAlphaComponent(palette.accent,26)));
++        String value=status.getOrDefault(target,"Checking native overlay state…");
++        row.state.setText(value);
++        projekt.substratum.modernoms.OmsInventory.Entry previous=knownConflicts.get(target);
++        row.state.setOnClickListener(previous==null?null:v->{
++            if(LegacyFixtureMigration.isKnownPrior(previous))LegacyFixtureMigration.showPriorHelp(this,previous);
++            else if(LegacyFixtureMigration.canDisablePinnedFixture(this,previous))LegacyFixtureMigration.disablePinnedFixture(this,previous,this::refreshStatus);
++        });
++        row.state.setClickable(previous!=null);row.state.setFocusable(previous!=null);
++        boolean warning=value.contains("Older test")||value.contains("not verified")||value.contains("unavailable");
++        boolean enabled=value.equals("Foundry overlay ENABLED");
++        int badgeBg=warning?(palette.dark?0xff4a3218:0xfffce6c4):enabled?(palette.dark?0xff244a32:0xffd7f3df):palette.badge;
++        int badgeFg=warning?(palette.dark?0xffffe1ad:0xff674000):enabled?(palette.dark?0xffbbf6cc:0xff155631):palette.foreground;
++        row.state.setTextColor(badgeFg);row.state.setBackground(rounded(badgeBg,0,0,18));
++        row.checkbox.setOnCheckedChangeListener(null);row.checkbox.setChecked(active);
++        CompoundButtonCompat.setButtonTintList(row.checkbox,ColorStateList.valueOf(active?palette.accent:palette.secondary));
++        row.checkbox.setContentDescription("Select "+row.name.getText());
++        row.checkbox.setOnCheckedChangeListener((button,isChecked)->{
++            if(isChecked)select(target);else if(target.equals(selected)){row.checkbox.setChecked(true);}
++        });
++        row.itemView.setOnClickListener(v->select(target));
++        row.variantControls.setVisibility(fixture?View.VISIBLE:View.GONE);
++        if(!fixture){row.color.setOnItemSelectedListener(null);return;}
++        row.variantTitle.setTextColor(palette.foreground);
++        ArrayAdapter<String> adapter=new ArrayAdapter<String>(this,android.R.layout.simple_spinner_item,ThemeCompilerActions.COLOR_NAMES){
++            @androidx.annotation.NonNull @Override public View getView(int pos,View old,@androidx.annotation.NonNull ViewGroup parent){
++                View v=super.getView(pos,old,parent);if(v instanceof TextView){((TextView)v).setTextColor(palette.foreground);v.setPadding(px(12),0,px(12),0);}
++                return v;
++            }
++            @Override public View getDropDownView(int pos,View old,ViewGroup parent){
++                View v=super.getDropDownView(pos,old,parent);if(v instanceof TextView)((TextView)v).setTextColor(palette.foreground);
++                v.setBackgroundColor(palette.card);return v;
++            }
++        };
++        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
++        row.color.setOnItemSelectedListener(null);row.color.setAdapter(adapter);
++        row.color.setBackgroundTintList(ColorStateList.valueOf(palette.secondary));
++        row.color.setPopupBackgroundDrawable(rounded(palette.card,palette.outline,1,14));
++        int color=clampChoice(choices.getOrDefault(target,0));
++        row.color.setSelection(color,false);renderSwatches(row,target,color);
++        row.color.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
++            @Override public void onItemSelected(AdapterView<?> parent,View v,int pos,long id){
++                if(!target.equals(row.boundTarget))return;
++                choices.put(target,clampChoice(pos));renderSwatches(row,target,pos);
++                if(target.equals(selected))updateHero();
++            }
++            @Override public void onNothingSelected(AdapterView<?> parent){}
++        });
++    }
++    private void renderSwatches(TargetRow row,String target,int active){
++        row.swatches.removeAllViews();
++        String[] labels={"P","B","R","G","A"};
++        for(int i=0;i<SWATCHES.length;i++){
++            int selection=i;
++            TextView button=new TextView(this);button.setGravity(Gravity.CENTER);button.setText(labels[i]);
++            button.setTextColor(contrastOn(SWATCHES[i]));button.setTextSize(16);button.setTypeface(null,Typeface.BOLD);
++            button.setContentDescription(ThemeCompilerActions.COLOR_NAMES[i]+(i==active?", selected":""));
++            button.setSelected(i==active);button.setFocusable(true);button.setClickable(true);
++            button.setBackground(rounded(SWATCHES[i],i==active?palette.foreground:palette.outline,i==active?3:1,16));
++            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(px(48),px(48));lp.setMarginEnd(px(7));row.swatches.addView(button,lp);
++            button.setOnClickListener(v->{
++                if(!target.equals(row.boundTarget))return;
++                select(target);choices.put(target,selection);
++                row.color.setSelection(selection);
++                renderSwatches(row,target,selection);updateHero();
++            });
++        }
++    }
++    /** Platform-owned Material You colors are read only; no global palette state is changed. */
++    private static final class Palette{
++        final boolean dark;final int surface,card,foreground,secondary,accent,outline,badge;
++        Palette(android.content.Context c){
++            dark=(c.getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
++            surface=dynamic(c,dark?android.R.color.system_neutral1_900:android.R.color.system_neutral1_10,dark?0xff1b1920:0xfffaf7fd);
++            card=dynamic(c,dark?android.R.color.system_neutral1_800:android.R.color.system_neutral2_100,dark?0xff2a2831:0xfff2ebf9);
++            foreground=dynamic(c,dark?android.R.color.system_neutral1_50:android.R.color.system_neutral1_900,dark?0xfff5eefb:0xff211c28);
++            secondary=dynamic(c,dark?android.R.color.system_neutral2_200:android.R.color.system_neutral2_700,dark?0xffd4cddc:0xff51485d);
++            accent=dynamic(c,dark?android.R.color.system_accent1_200:android.R.color.system_accent1_700,dark?0xffc59bff:0xff67469d);
++            outline=dynamic(c,dark?android.R.color.system_neutral2_600:android.R.color.system_neutral2_300,dark?0xff645c70:0xffcec3d8);
++            badge=dynamic(c,dark?android.R.color.system_neutral2_700:android.R.color.system_neutral2_200,dark?0xff413a4a:0xffe7dff0);
++        }
++        private static int dynamic(android.content.Context c,int id,int fallback){try{return c.getColor(id);}catch(Exception ignored){return fallback;}}
++    }
++    /** Original artwork: layered colorful plates in a compact, always dark hero for readable titles. */
++    private static final class HeroArtwork extends Drawable{
++        private final int color;private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
++        HeroArtwork(int color){this.color=color;}
++        @Override public int getIntrinsicWidth(){return 1000;}
++        @Override public int getIntrinsicHeight(){return 430;}
++        @Override public void draw(@androidx.annotation.NonNull Canvas canvas){
++            Rect b=getBounds();if(b.width()<=0||b.height()<=0)return;
++            float l=b.left,t=b.top,w=b.width(),h=b.height();
++            int dark=0xff20192e,blend=ColorUtils.blendARGB(dark,color,.32f);
++            paint.setShader(new LinearGradient(l,t,l+w,t+h,new int[]{dark,blend,0xff28213b},null,Shader.TileMode.CLAMP));
++            canvas.drawRect(b,paint);paint.setShader(null);
++            float cx=l+w*.83f,cy=t+h*.51f;
++            canvas.save();canvas.rotate(-22,cx,cy);
++            float sw=Math.min(w*.28f,h*.86f),sh=h*.34f,rad=h*.055f;
++            for(int i=2;i>=0;i--){
++                float off=i*h*.13f;
++                paint.setColor(ColorUtils.blendARGB(color,dark,.15f+i*.18f));
++                RectF plate=new RectF(cx-sw/2+off,cy-sh/2+off,cx+sw/2+off,cy+sh/2+off);
++                canvas.drawRoundRect(plate,rad,rad,paint);
++                paint.setColor(ColorUtils.setAlphaComponent(Color.WHITE,85));paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(Math.max(1,h*.008f));
++                canvas.drawRoundRect(plate,rad,rad,paint);paint.setStyle(Paint.Style.FILL);
++            }
++            canvas.restore();
++            paint.setColor(ColorUtils.setAlphaComponent(color,180));canvas.drawCircle(l+w*.66f,t+h*.2f,h*.024f,paint);
++            paint.setColor(ColorUtils.setAlphaComponent(Color.WHITE,75));canvas.drawCircle(l+w*.93f,t+h*.17f,h*.016f,paint);
++        }
++        @Override public void setAlpha(int alpha){paint.setAlpha(alpha);}
++        @Override public void setColorFilter(ColorFilter filter){paint.setColorFilter(filter);}
++        @Override public int getOpacity(){return PixelFormat.OPAQUE;}
++    }
+     private static final class TargetRow extends RecyclerView.ViewHolder{
+-        final TextView name,desc,state;final ImageView icon;final CheckBox checkbox;final Spinner color;
+-        TargetRow(View v){super(v);androidx.databinding.ViewDataBinding binding=androidx.databinding.DataBindingUtil.bind(v);
+-            if(binding!=null){binding.executePendingBindings();binding.unbind();}
++        final MaterialCardView card;
++        final TextView name,desc,state,variantTitle;final ImageView icon;final CheckBox checkbox;final Spinner color;
++        final View variantControls;final LinearLayout swatches;String boundTarget;
++        TargetRow(View v){super(v);
++            card=(MaterialCardView)v;
+             name=v.findViewById(R.id.overlayTargetPackageName);desc=v.findViewById(R.id.overlayTargetPackage);state=v.findViewById(R.id.overlay_state);icon=v.findViewById(R.id.app_icon);
+             checkbox=v.findViewById(R.id.checkBox);color=v.findViewById(R.id.optionsSpinner);
+-            checkbox.setVisibility(View.VISIBLE);state.setVisibility(View.VISIBLE);
+-            for(int id:new int[]{R.id.attention_icon,R.id.optionsSpinner2,R.id.optionsSpinner3,R.id.optionsSpinner4,R.id.optionsSpinner5}){View child=v.findViewById(id);if(child!=null)child.setVisibility(View.GONE);}
++            variantControls=v.findViewById(R.id.foundry_variant_controls);variantTitle=v.findViewById(R.id.foundry_variant_title);
++            swatches=v.findViewById(R.id.foundry_swatch_row);
+         }
+     }
+ }
+diff --git a/app/src/main/java/projekt/substratum/activities/modernoms/ThemeCompilerActions.java b/app/src/main/java/projekt/substratum/activities/modernoms/ThemeCompilerActions.java
+index 4b9d21dc..6d003a48 100644
+--- a/app/src/main/java/projekt/substratum/activities/modernoms/ThemeCompilerActions.java
++++ b/app/src/main/java/projekt/substratum/activities/modernoms/ThemeCompilerActions.java
+@@ -34,7 +34,7 @@ public final class ThemeCompilerActions {
+         if(launch==null)message(host,"Preview unavailable","Install the original signed test fixture first.",null);else host.startActivity(launch);
+     }
+     public static void compile(Activity host,String theme,String target,String color,boolean apply,Runnable done){
+-        if(color!=null&&(!isFixture(theme,target)||!FixtureActions.ready(host))){message(host,"Install the preview","Install the exact original signed CRONCH fixture first.",done);return;}
++        if(color!=null&&(!isFixture(theme,target)||!FixtureActions.previewReady(host))){message(host,"Install the preview","Install the exact original signed CRONCH fixture first.",done);return;}
+         String label=apply?"Compile & apply":"Compile & install";
+         new AlertDialog.Builder(host).setTitle(label+"?")
+             .setMessage("Overlay Foundry will compile "+(color==null?"the selected theme's eligible public resources":color)+" for "+target+
+diff --git a/app/src/main/java/projekt/substratum/adapters/fragments/themes/ThemeAdapter.java b/app/src/main/java/projekt/substratum/adapters/fragments/themes/ThemeAdapter.java
+index 88d9a6e6..e875a73e 100644
+--- a/app/src/main/java/projekt/substratum/adapters/fragments/themes/ThemeAdapter.java
++++ b/app/src/main/java/projekt/substratum/adapters/fragments/themes/ThemeAdapter.java
+@@ -73,14 +73,30 @@ public class ThemeAdapter extends RecyclerView.Adapter<ThemeAdapter.ViewHolder>
+         viewHolderBinding.themeCard.setOnClickListener(
+                 v -> {
+                     if(Build.VERSION.SDK_INT>=31){
++                        if(themeItem.getFixtureColorIndex()>=0&&!projekt.substratum.activities.modernoms.FixtureActions.previewReady(v.getContext())){
++                            if(themeItem.getContext() instanceof android.app.Activity){
++                                android.app.Activity host=(android.app.Activity)themeItem.getContext();
++                                new com.google.android.material.dialog.MaterialAlertDialogBuilder(host).setTitle(themeItem.getThemeName()+" • preview setup")
++                                    .setMessage("Install the signed Color Preview and theme APKs to test these five accent presets. The precompiled legacy overlay is optional. They change only the Color Preview app, not the system palette.")
++                                    .setPositiveButton("Set up preview",(d,w)->projekt.substratum.activities.modernoms.FixtureActions.installDialog(host))
++                                    .setNegativeButton(android.R.string.cancel,null).show();
++                            }
++                            return;
++                        }
+                         Intent i=new Intent(v.getContext(),projekt.substratum.activities.modernoms.ModernThemeActivity.class);
+                         i.putExtra("theme_package",themeItem.getThemePackage());i.putExtra("theme_name",themeItem.getThemeName());
++                        if(themeItem.getFixtureColorIndex()>=0)i.putExtra("fixture_color_index",themeItem.getFixtureColorIndex());
+                         v.getContext().startActivity(i);
+                     } else Theming.launchTheme(this.context, themeItem.getThemePackage());
+                 });
+ 
+         viewHolderBinding.themeCard.setOnLongClickListener(view -> {
+             if(Build.VERSION.SDK_INT>=31){
++                if(themeItem.getFixtureColorIndex()>=0){
++                    new com.google.android.material.dialog.MaterialAlertDialogBuilder(view.getContext()).setTitle(themeItem.getThemeName())
++                        .setMessage("CRONCH Labs • QA palette preset. All five colors use the same signed Color Preview target. Does not change system colors.")
++                        .setPositiveButton(android.R.string.ok,null).show();return true;
++                }
+                 new android.app.AlertDialog.Builder(view.getContext()).setTitle(themeItem.getThemeName())
+                     .setMessage(themeItem.getThemeAuthor()+"\n"+themeItem.getThemePackage())
+                     .setPositiveButton("App info",(d,w)->view.getContext().startActivity(new Intent(
+diff --git a/app/src/main/java/projekt/substratum/adapters/fragments/themes/ThemeItem.java b/app/src/main/java/projekt/substratum/adapters/fragments/themes/ThemeItem.java
+index 4333797f..c4ff375d 100644
+--- a/app/src/main/java/projekt/substratum/adapters/fragments/themes/ThemeItem.java
++++ b/app/src/main/java/projekt/substratum/adapters/fragments/themes/ThemeItem.java
+@@ -20,6 +20,10 @@ public class ThemeItem {
+     private String themePackage;
+     private Drawable themeDrawable;
+     private Context themeContext;
++    /** A curated preview preset is a color selection, not another installed APK. */
++    private int fixtureColorIndex=-1;
++    public int getFixtureColorIndex(){return fixtureColorIndex;}
++    public void setFixtureColorIndex(int index){fixtureColorIndex=index;}
+ 
+     public String getThemeName() {
+         return this.themeName;
+diff --git a/app/src/main/java/projekt/substratum/fragments/ThemeFragment.java b/app/src/main/java/projekt/substratum/fragments/ThemeFragment.java
+index 1adeb02f..a9a711de 100644
+--- a/app/src/main/java/projekt/substratum/fragments/ThemeFragment.java
++++ b/app/src/main/java/projekt/substratum/fragments/ThemeFragment.java
+@@ -80,19 +80,29 @@ public class ThemeFragment extends Fragment {
+     private static ArrayList<ThemeItem> prepareData(Map<String, String[]> map,
+                                                     Context context) {
+         ArrayList<ThemeItem> themes = new ArrayList<>();
+-        for (int i = 0; i < map.size(); i++) {
+-            ThemeItem themeItem = new ThemeItem();
+-            themeItem.setThemeName(map.keySet().toArray()[i].toString());
+-            themeItem.setThemeAuthor(map.get(map.keySet().toArray()[i].toString())[0]);
+-            themeItem.setThemePackage(map.get(map.keySet().toArray()[i].toString())[1]);
+-            try {
+-                themeItem.setThemeDrawable(
+-                        Packages.getPackageHeroImage(
+-                                context, map.get(map.keySet().toArray()[i].toString())[1], true));
+-            } catch (Exception ignored) {
++        boolean modern=android.os.Build.VERSION.SDK_INT>=31;
++        String kit=projekt.substratum.activities.modernoms.FixtureActions.THEME;
++        if(modern){
++            String[] names={"CRONCH Purple","CRONCH Blue","CRONCH Rose","CRONCH Green","CRONCH Amber"};
++            int[] artwork={R.drawable.foundry_palette_purple,R.drawable.foundry_palette_blue,R.drawable.foundry_palette_rose,R.drawable.foundry_palette_green,R.drawable.foundry_palette_amber};
++            String[] colors=projekt.substratum.activities.modernoms.ThemeCompilerActions.COLOR_VALUES;
++            boolean ready=projekt.substratum.activities.modernoms.FixtureActions.previewReady(context);
++            String query=MainActivity.userInput==null?"":MainActivity.userInput.toLowerCase(java.util.Locale.ROOT).trim();
++            for(int n=0;n<names.length;n++){
++                if(!query.isEmpty()&&!names[n].toLowerCase(java.util.Locale.ROOT).contains(query)&&!"color preview cronch labs".contains(query))continue;
++                ThemeItem card=new ThemeItem();card.setThemeName(names[n]);card.setThemeAuthor(ready?"Color Preview • "+colors[n]+" • preset":"Color Preview • setup required");
++                card.setThemePackage(kit);card.setFixtureColorIndex(n);
++                card.setThemeDrawable(context.getDrawable(artwork[n]));card.setContext(context);themes.add(card);
+             }
+-            themeItem.setContext(context);
+-            themes.add(themeItem);
++        }
++        for(Map.Entry<String,String[]> entry:map.entrySet()){
++            String[] info=entry.getValue();if(info==null||info.length<2)continue;
++            if(modern&&kit.equals(info[1]))continue;
++            ThemeItem item=new ThemeItem();item.setThemeName(entry.getKey());item.setThemeAuthor(info[0]);item.setThemePackage(info[1]);item.setContext(context);
++            android.graphics.drawable.Drawable hero=null;
++            try{hero=Packages.getPackageHeroImage(context,info[1],true);}catch(Exception ignored){}
++            if(hero==null||(hero instanceof android.graphics.drawable.ColorDrawable&&((android.graphics.drawable.ColorDrawable)hero).getColor()==android.graphics.Color.TRANSPARENT))hero=context.getDrawable(R.drawable.foundry_palette_purple);
++            item.setThemeDrawable(hero);themes.add(item);
+         }
+         return themes;
+     }
+@@ -117,7 +127,7 @@ public class ThemeFragment extends Fragment {
+         ImageView cardViewImage = themeFragment.cardView.findViewById(R.id.no_themes_installed);
+ 
+         if (substratumPackages != null) {
+-            if (substratumPackages.isEmpty()) {
++            if (themeItems == null || themeItems.isEmpty()) {
+                 if ((((MainActivity) activity).searchView != null) &&
+                         !((MainActivity) activity).searchView.isIconified()) {
+                     if (!MainActivity.userInput.isEmpty()) {
+@@ -189,7 +199,7 @@ public class ThemeFragment extends Fragment {
+         themeFragment.swipeRefreshLayout.setEnabled(android.os.Build.VERSION.SDK_INT>=31);
+         if(activity instanceof MainActivity) {
+             ((MainActivity)activity).actionbarContent.setVisibility(View.VISIBLE);
+-            ((MainActivity)activity).actionbarContent.setText(themeItems==null?"Themes":themeItems.size()+" installed themes");
++            ((MainActivity)activity).actionbarContent.setText(themeItems==null?"Themes":themeItems.size()+" themes & presets");
+         }
+     }
+ 
+diff --git a/app/src/main/java/projekt/substratum/modernoms/FoundryInstallPlan.java b/app/src/main/java/projekt/substratum/modernoms/FoundryInstallPlan.java
+index d2809e95..c3ef7b79 100644
+--- a/app/src/main/java/projekt/substratum/modernoms/FoundryInstallPlan.java
++++ b/app/src/main/java/projekt/substratum/modernoms/FoundryInstallPlan.java
+@@ -4,7 +4,7 @@ package projekt.substratum.modernoms;
+  * exact user and stream size. No root escalation or installer policy flags here. */
+ public final class FoundryInstallPlan {
+     private FoundryInstallPlan(){}
+-    public static boolean generated(String id){return id!=null&&id.matches("org\\.cronch\\.foundry\\.o[0-9a-f]{24}");}
++    public static boolean generated(String id){return id!=null&&id.matches("org\\.cronch\\.foundry1028\\.o[0-9a-f]{24}");}
+     public static String install(int user,String pkg,int size){
+         require(user,pkg);if(size<=0||size>16*1024*1024)throw new IllegalArgumentException("Unexpected generated APK size");
+         return "/system/bin/pm install -r --user "+user+" --pkg "+pkg+" -S "+size+" -";
+diff --git a/app/src/main/java/projekt/substratum/modernoms/LegacyMigrationPolicy.java b/app/src/main/java/projekt/substratum/modernoms/LegacyMigrationPolicy.java
+new file mode 100644
+index 00000000..316a7f98
+--- /dev/null
++++ b/app/src/main/java/projekt/substratum/modernoms/LegacyMigrationPolicy.java
+@@ -0,0 +1,34 @@
++/* CRONCH Labs / crabcakes97; SPDX-License-Identifier: GPL-3.0-or-later */
++package projekt.substratum.modernoms;
++
++/**
++ * Recognizes only the single earlier controlled test overlay. The old manager
++ * package cert is a trust anchor for launching that manager, NOT a trust
++ * anchor for the independently device-signed generated overlay.
++ */
++public final class LegacyMigrationPolicy {
++    public static final String PREVIEW="org.cronch.fixtures.colorpreview";
++    public static final String GENERATED_1026="org.cronch.generated.o94a9f9db0bc54ec4294aa2c8";
++    public static final String OLD_1026_APP="projekt.substratum.cronchqa.stage9";
++    public static final String OLD_1026_CERT="1b0528a7361605e1698f180b700abde2a7410fe2b329a091b69bf35aa48936d7";
++    public static final String ORIGINAL_FIXTURE="org.cronch.fixtures.purpletheme.overlay";
++    private LegacyMigrationPolicy(){}
++    public static boolean exactPrior(OmsInventory.Entry e,int currentUser){
++        return e!=null&&currentUser>=0&&e.user==currentUser
++            &&GENERATED_1026.equals(e.packageName)&&PREVIEW.equals(e.target)&&e.fabricatedName==null;
++    }
++    public static boolean directPriorDisableAllowed(OmsInventory.Entry e,int currentUser){
++        // A matching package/target is not a signer pin. No trusted digest or
++        // signed prior ownership receipt is available for the device-generated
++        // APK. Never issue a direct disable based on its name or current cert.
++        return false;
++    }
++    public static boolean canOpenOldManager(String packageName,long version,String signer,int signerCount,boolean system){
++        return OLD_1026_APP.equals(packageName)&&version==1026L&&signerCount==1&&!system&&OLD_1026_CERT.equals(signer);
++    }
++    public static boolean exactEnabledFixture(OmsInventory.Entry e,int currentUser,boolean fixturePinsVerified){
++        return e!=null&&currentUser>=0&&e.user==currentUser&&fixturePinsVerified
++            &&ORIGINAL_FIXTURE.equals(e.packageName)&&PREVIEW.equals(e.target)
++            &&e.fabricatedName==null&&e.state==OmsInventory.State.ENABLED;
++    }
++}
+diff --git a/app/src/main/java/projekt/substratum/modernoms/OmsReadOnlyProbe.java b/app/src/main/java/projekt/substratum/modernoms/OmsReadOnlyProbe.java
+index b162539e..92d37cc0 100644
+--- a/app/src/main/java/projekt/substratum/modernoms/OmsReadOnlyProbe.java
++++ b/app/src/main/java/projekt/substratum/modernoms/OmsReadOnlyProbe.java
+@@ -162,8 +162,8 @@ public final class OmsReadOnlyProbe {
+         String conflict=null;
+         for(OmsInventory.Entry e:entries){
+             if(e.target.equals(target)&&e.state==OmsInventory.State.ENABLED&&!e.packageName.equals(pkg)&&
+-                (e.packageName.startsWith("org.cronch.generated.o")||e.packageName.equals("org.cronch.fixtures.purpletheme.overlay")))
+-                conflict="Disable the original purple or 1026 generated overlay in its original app first: "+e.packageName;
++                (e.packageName.startsWith("org.cronch.generated.o")||e.packageName.startsWith("org.cronch.foundry.o")||e.packageName.equals("org.cronch.fixtures.purpletheme.overlay")))
++                conflict="Disable the earlier verified test overlay in its original app first: "+e.packageName;
+         }
+         OmsInventory.Entry entry=findTargeted(listed,pkg,target,user);
+         if(entry==null)return new FoundryStatus(false,false,conflict);
+diff --git a/app/src/main/res/color/foundry_navigation_icon.xml b/app/src/main/res/color/foundry_navigation_icon.xml
+new file mode 100644
+index 00000000..c8987d36
+--- /dev/null
++++ b/app/src/main/res/color/foundry_navigation_icon.xml
+@@ -0,0 +1,4 @@
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:state_checked="true" android:color="@color/foundry_on_container"/>
++    <item android:color="@color/foundry_on_variant"/>
++</selector>
+diff --git a/app/src/main/res/color/foundry_navigation_text.xml b/app/src/main/res/color/foundry_navigation_text.xml
+new file mode 100644
+index 00000000..98465340
+--- /dev/null
++++ b/app/src/main/res/color/foundry_navigation_text.xml
+@@ -0,0 +1,4 @@
++<selector xmlns:android="http://schemas.android.com/apk/res/android">
++    <item android:state_checked="true" android:color="@color/foundry_primary"/>
++    <item android:color="@color/foundry_on_variant"/>
++</selector>
+diff --git a/app/src/main/res/drawable/foundry_palette_amber.xml b/app/src/main/res/drawable/foundry_palette_amber.xml
+new file mode 100644
+index 00000000..a6707413
+--- /dev/null
++++ b/app/src/main/res/drawable/foundry_palette_amber.xml
+@@ -0,0 +1,12 @@
++<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="320dp" android:height="200dp" android:viewportWidth="320" android:viewportHeight="200">
++    <path android:fillColor="#59401A" android:pathData="M0,0h320v200h-320z"/>
++    <path android:fillColor="#FFC04C" android:fillAlpha="0.22" android:pathData="M0,0h175l-91,200h-84z"/>
++    <path android:fillColor="#FFC04C" android:fillAlpha="0.28" android:pathData="M320,0h-96l-97,200h193z"/>
++    <path android:fillColor="#151320" android:fillAlpha="0.7" android:pathData="M20,34Q20,20 34,20H286Q300,20 300,34V166Q300,180 286,180H34Q20,180 20,166Z"/>
++    <path android:fillColor="#FFF0CE" android:fillAlpha="0.93" android:pathData="M48,49Q48,41 56,41H178Q186,41 186,49V68Q186,76 178,76H56Q48,76 48,68Z"/>
++    <path android:fillColor="#FFC04C" android:pathData="M48,91Q48,83 56,83H130Q138,83 138,91V137Q138,145 130,145H56Q48,145 48,137Z"/>
++    <path android:fillColor="#FFC04C" android:fillAlpha="0.55" android:pathData="M147,91Q147,83 155,83H178Q186,83 186,91V137Q186,145 178,145H155Q147,145 147,137Z"/>
++    <path android:fillColor="#FFC04C" android:pathData="M203,61Q203,53 211,53H267Q275,53 275,61V84Q275,92 267,92H211Q203,92 203,84Z"/>
++    <path android:fillColor="#FFF0CE" android:pathData="M203,106Q203,102 207,102H242Q246,102 246,106V110Q246,114 242,114H207Q203,114 203,110Z M203,124Q203,120 207,120H263Q267,120 267,124V128Q267,132 263,132H207Q203,132 203,128Z"/>
++    <path android:fillColor="#FFC04C" android:pathData="M203,145Q203,141 207,141H267Q271,141 271,145V153Q271,157 267,157H207Q203,157 203,153Z"/>
++</vector>
+diff --git a/app/src/main/res/drawable/foundry_palette_blue.xml b/app/src/main/res/drawable/foundry_palette_blue.xml
+new file mode 100644
+index 00000000..961ce043
+--- /dev/null
++++ b/app/src/main/res/drawable/foundry_palette_blue.xml
+@@ -0,0 +1,12 @@
++<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="320dp" android:height="200dp" android:viewportWidth="320" android:viewportHeight="200">
++    <path android:fillColor="#173B68" android:pathData="M0,0h320v200h-320z"/>
++    <path android:fillColor="#4C9DFF" android:fillAlpha="0.22" android:pathData="M0,0h175l-91,200h-84z"/>
++    <path android:fillColor="#4C9DFF" android:fillAlpha="0.28" android:pathData="M320,0h-96l-97,200h193z"/>
++    <path android:fillColor="#151320" android:fillAlpha="0.7" android:pathData="M20,34Q20,20 34,20H286Q300,20 300,34V166Q300,180 286,180H34Q20,180 20,166Z"/>
++    <path android:fillColor="#DDEBFF" android:fillAlpha="0.93" android:pathData="M48,49Q48,41 56,41H178Q186,41 186,49V68Q186,76 178,76H56Q48,76 48,68Z"/>
++    <path android:fillColor="#4C9DFF" android:pathData="M48,91Q48,83 56,83H130Q138,83 138,91V137Q138,145 130,145H56Q48,145 48,137Z"/>
++    <path android:fillColor="#4C9DFF" android:fillAlpha="0.55" android:pathData="M147,91Q147,83 155,83H178Q186,83 186,91V137Q186,145 178,145H155Q147,145 147,137Z"/>
++    <path android:fillColor="#4C9DFF" android:pathData="M203,61Q203,53 211,53H267Q275,53 275,61V84Q275,92 267,92H211Q203,92 203,84Z"/>
++    <path android:fillColor="#DDEBFF" android:pathData="M203,106Q203,102 207,102H242Q246,102 246,106V110Q246,114 242,114H207Q203,114 203,110Z M203,124Q203,120 207,120H263Q267,120 267,124V128Q267,132 263,132H207Q203,132 203,128Z"/>
++    <path android:fillColor="#4C9DFF" android:pathData="M203,145Q203,141 207,141H267Q271,141 271,145V153Q271,157 267,157H207Q203,157 203,153Z"/>
++</vector>
+diff --git a/app/src/main/res/drawable/foundry_palette_green.xml b/app/src/main/res/drawable/foundry_palette_green.xml
+new file mode 100644
+index 00000000..f63363a4
+--- /dev/null
++++ b/app/src/main/res/drawable/foundry_palette_green.xml
+@@ -0,0 +1,12 @@
++<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="320dp" android:height="200dp" android:viewportWidth="320" android:viewportHeight="200">
++    <path android:fillColor="#164E36" android:pathData="M0,0h320v200h-320z"/>
++    <path android:fillColor="#42C878" android:fillAlpha="0.22" android:pathData="M0,0h175l-91,200h-84z"/>
++    <path android:fillColor="#42C878" android:fillAlpha="0.28" android:pathData="M320,0h-96l-97,200h193z"/>
++    <path android:fillColor="#151320" android:fillAlpha="0.7" android:pathData="M20,34Q20,20 34,20H286Q300,20 300,34V166Q300,180 286,180H34Q20,180 20,166Z"/>
++    <path android:fillColor="#D7F8E3" android:fillAlpha="0.93" android:pathData="M48,49Q48,41 56,41H178Q186,41 186,49V68Q186,76 178,76H56Q48,76 48,68Z"/>
++    <path android:fillColor="#42C878" android:pathData="M48,91Q48,83 56,83H130Q138,83 138,91V137Q138,145 130,145H56Q48,145 48,137Z"/>
++    <path android:fillColor="#42C878" android:fillAlpha="0.55" android:pathData="M147,91Q147,83 155,83H178Q186,83 186,91V137Q186,145 178,145H155Q147,145 147,137Z"/>
++    <path android:fillColor="#42C878" android:pathData="M203,61Q203,53 211,53H267Q275,53 275,61V84Q275,92 267,92H211Q203,92 203,84Z"/>
++    <path android:fillColor="#D7F8E3" android:pathData="M203,106Q203,102 207,102H242Q246,102 246,106V110Q246,114 242,114H207Q203,114 203,110Z M203,124Q203,120 207,120H263Q267,120 267,124V128Q267,132 263,132H207Q203,132 203,128Z"/>
++    <path android:fillColor="#42C878" android:pathData="M203,145Q203,141 207,141H267Q271,141 271,145V153Q271,157 267,157H207Q203,157 203,153Z"/>
++</vector>
+diff --git a/app/src/main/res/drawable/foundry_palette_purple.xml b/app/src/main/res/drawable/foundry_palette_purple.xml
+new file mode 100644
+index 00000000..8f99eafd
+--- /dev/null
++++ b/app/src/main/res/drawable/foundry_palette_purple.xml
+@@ -0,0 +1,12 @@
++<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="320dp" android:height="200dp" android:viewportWidth="320" android:viewportHeight="200">
++    <path android:fillColor="#35234F" android:pathData="M0,0h320v200h-320z"/>
++    <path android:fillColor="#C59BFF" android:fillAlpha="0.22" android:pathData="M0,0h175l-91,200h-84z"/>
++    <path android:fillColor="#C59BFF" android:fillAlpha="0.28" android:pathData="M320,0h-96l-97,200h193z"/>
++    <path android:fillColor="#151320" android:fillAlpha="0.7" android:pathData="M20,34Q20,20 34,20H286Q300,20 300,34V166Q300,180 286,180H34Q20,180 20,166Z"/>
++    <path android:fillColor="#F2E5FF" android:fillAlpha="0.93" android:pathData="M48,49Q48,41 56,41H178Q186,41 186,49V68Q186,76 178,76H56Q48,76 48,68Z"/>
++    <path android:fillColor="#C59BFF" android:pathData="M48,91Q48,83 56,83H130Q138,83 138,91V137Q138,145 130,145H56Q48,145 48,137Z"/>
++    <path android:fillColor="#C59BFF" android:fillAlpha="0.55" android:pathData="M147,91Q147,83 155,83H178Q186,83 186,91V137Q186,145 178,145H155Q147,145 147,137Z"/>
++    <path android:fillColor="#C59BFF" android:pathData="M203,61Q203,53 211,53H267Q275,53 275,61V84Q275,92 267,92H211Q203,92 203,84Z"/>
++    <path android:fillColor="#F2E5FF" android:pathData="M203,106Q203,102 207,102H242Q246,102 246,106V110Q246,114 242,114H207Q203,114 203,110Z M203,124Q203,120 207,120H263Q267,120 267,124V128Q267,132 263,132H207Q203,132 203,128Z"/>
++    <path android:fillColor="#C59BFF" android:pathData="M203,145Q203,141 207,141H267Q271,141 271,145V153Q271,157 267,157H207Q203,157 203,153Z"/>
++</vector>
+diff --git a/app/src/main/res/drawable/foundry_palette_rose.xml b/app/src/main/res/drawable/foundry_palette_rose.xml
+new file mode 100644
+index 00000000..6bd86ca6
+--- /dev/null
++++ b/app/src/main/res/drawable/foundry_palette_rose.xml
+@@ -0,0 +1,12 @@
++<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="320dp" android:height="200dp" android:viewportWidth="320" android:viewportHeight="200">
++    <path android:fillColor="#692849" android:pathData="M0,0h320v200h-320z"/>
++    <path android:fillColor="#FF77B7" android:fillAlpha="0.22" android:pathData="M0,0h175l-91,200h-84z"/>
++    <path android:fillColor="#FF77B7" android:fillAlpha="0.28" android:pathData="M320,0h-96l-97,200h193z"/>
++    <path android:fillColor="#151320" android:fillAlpha="0.7" android:pathData="M20,34Q20,20 34,20H286Q300,20 300,34V166Q300,180 286,180H34Q20,180 20,166Z"/>
++    <path android:fillColor="#FFE1EF" android:fillAlpha="0.93" android:pathData="M48,49Q48,41 56,41H178Q186,41 186,49V68Q186,76 178,76H56Q48,76 48,68Z"/>
++    <path android:fillColor="#FF77B7" android:pathData="M48,91Q48,83 56,83H130Q138,83 138,91V137Q138,145 130,145H56Q48,145 48,137Z"/>
++    <path android:fillColor="#FF77B7" android:fillAlpha="0.55" android:pathData="M147,91Q147,83 155,83H178Q186,83 186,91V137Q186,145 178,145H155Q147,145 147,137Z"/>
++    <path android:fillColor="#FF77B7" android:pathData="M203,61Q203,53 211,53H267Q275,53 275,61V84Q275,92 267,92H211Q203,92 203,84Z"/>
++    <path android:fillColor="#FFE1EF" android:pathData="M203,106Q203,102 207,102H242Q246,102 246,106V110Q246,114 242,114H207Q203,114 203,110Z M203,124Q203,120 207,120H263Q267,120 267,124V128Q267,132 263,132H207Q203,132 203,128Z"/>
++    <path android:fillColor="#FF77B7" android:pathData="M203,145Q203,141 207,141H267Q271,141 271,145V153Q271,157 267,157H207Q203,157 203,153Z"/>
++</vector>
+diff --git a/app/src/main/res/layout/foundry_target_card.xml b/app/src/main/res/layout/foundry_target_card.xml
+new file mode 100644
+index 00000000..e4bdf30f
+--- /dev/null
++++ b/app/src/main/res/layout/foundry_target_card.xml
+@@ -0,0 +1,104 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- GPL-3.0-or-later, Derived from Projekt Substratum target cards. -->
++<com.google.android.material.card.MaterialCardView
++    xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:app="http://schemas.android.com/apk/res-auto"
++    android:id="@+id/card"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content"
++    android:layout_marginStart="14dp"
++    android:layout_marginEnd="14dp"
++    android:layout_marginTop="8dp"
++    android:layout_marginBottom="8dp"
++    android:clickable="true"
++    android:focusable="true"
++    app:cardCornerRadius="22dp"
++    app:cardElevation="0dp"
++    app:strokeWidth="1dp">
++
++    <LinearLayout
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:padding="16dp"
++        android:orientation="vertical">
++        <LinearLayout
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:gravity="center_vertical"
++            android:orientation="horizontal">
++            <ImageView
++                android:id="@+id/app_icon"
++                android:layout_width="48dp"
++                android:layout_height="48dp"
++                android:layout_marginEnd="12dp"
++                android:importantForAccessibility="no"
++                android:src="@drawable/default_overlay_icon" />
++            <LinearLayout
++                android:layout_width="0dp"
++                android:layout_height="wrap_content"
++                android:layout_weight="1"
++                android:orientation="vertical">
++                <TextView
++                    android:id="@+id/overlayTargetPackageName"
++                    android:layout_width="match_parent"
++                    android:layout_height="wrap_content"
++                    android:textStyle="bold"
++                    android:textSize="18sp" />
++                <TextView
++                    android:id="@+id/overlayTargetPackage"
++                    android:layout_width="match_parent"
++                    android:layout_height="wrap_content"
++                    android:textSize="12sp"
++                    android:layout_marginTop="4dp"/>
++            </LinearLayout>
++            <androidx.appcompat.widget.AppCompatCheckBox
++                android:id="@+id/checkBox"
++                android:layout_width="48dp"
++                android:layout_height="48dp"
++                android:contentDescription="Select overlay target"/>
++        </LinearLayout>
++        <TextView
++            android:id="@+id/overlay_state"
++            android:layout_width="wrap_content"
++            android:layout_height="wrap_content"
++            android:layout_marginTop="12dp"
++            android:paddingStart="12dp"
++            android:paddingEnd="12dp"
++            android:paddingTop="8dp"
++            android:paddingBottom="8dp"
++            android:textSize="13sp"
++            android:textStyle="bold" />
++        <LinearLayout
++            android:id="@+id/foundry_variant_controls"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:layout_marginTop="16dp"
++            android:orientation="vertical">
++            <TextView
++                android:id="@+id/foundry_variant_title"
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content"
++                android:text="Preview accent"
++                android:textStyle="bold"
++                android:textSize="14sp"/>
++            <HorizontalScrollView
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content"
++                android:scrollbars="none"
++                android:fillViewport="true">
++                <LinearLayout
++                    android:id="@+id/foundry_swatch_row"
++                    android:layout_width="wrap_content"
++                    android:layout_height="wrap_content"
++                    android:paddingTop="8dp"
++                    android:paddingBottom="8dp"
++                    android:orientation="horizontal"/>
++            </HorizontalScrollView>
++            <Spinner
++                android:id="@+id/optionsSpinner"
++                android:layout_width="match_parent"
++                android:layout_height="48dp"
++                android:contentDescription="Select preview accent variant"/>
++        </LinearLayout>
++    </LinearLayout>
++</com.google.android.material.card.MaterialCardView>
+diff --git a/app/src/main/res/layout/foundry_target_page.xml b/app/src/main/res/layout/foundry_target_page.xml
+new file mode 100644
+index 00000000..ed94225c
+--- /dev/null
++++ b/app/src/main/res/layout/foundry_target_page.xml
+@@ -0,0 +1,30 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Original Substratum target-list structure, Material You adaptation. GPL-3.0-or-later. -->
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="match_parent"
++    android:layout_height="match_parent"
++    android:orientation="vertical">
++    <TextView
++        android:id="@+id/toggle_all_overlays_text"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:layout_marginStart="20dp"
++        android:layout_marginEnd="20dp"
++        android:layout_marginTop="12dp"
++        android:layout_marginBottom="6dp"
++        android:textSize="14sp"
++        android:textStyle="bold"/>
++    <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
++        android:id="@+id/swipeRefreshLayout"
++        android:layout_width="match_parent"
++        android:layout_height="0dp"
++        android:layout_weight="1">
++        <androidx.recyclerview.widget.RecyclerView
++            android:id="@+id/overlayRecyclerView"
++            android:layout_width="match_parent"
++            android:layout_height="match_parent"
++            android:clipToPadding="false"
++            android:paddingTop="4dp"
++            android:paddingBottom="96dp" />
++    </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
++</LinearLayout>
+diff --git a/app/src/main/res/layout/foundry_theme_detail.xml b/app/src/main/res/layout/foundry_theme_detail.xml
+new file mode 100644
+index 00000000..87199364
+--- /dev/null
++++ b/app/src/main/res/layout/foundry_theme_detail.xml
+@@ -0,0 +1,175 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- GPL-3.0-or-later, derived from Projekt Substratum's information_activity layout. -->
++<androidx.coordinatorlayout.widget.CoordinatorLayout
++    xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:app="http://schemas.android.com/apk/res-auto"
++    android:id="@+id/coordinator_layout"
++    android:layout_width="match_parent"
++    android:layout_height="match_parent"
++    android:fitsSystemWindows="false">
++
++    <com.google.android.material.appbar.AppBarLayout
++        android:id="@+id/appbar"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        app:elevation="0dp">
++        <com.google.android.material.appbar.CollapsingToolbarLayout
++            android:id="@+id/collapsing_toolbar_tabbed_layout"
++            android:layout_width="match_parent"
++            android:layout_height="170dp"
++            app:layout_scrollFlags="scroll|exitUntilCollapsed|snap"
++            app:expandedTitleMarginStart="20dp"
++            app:expandedTitleMarginEnd="132dp"
++            app:expandedTitleMarginBottom="20dp"
++            app:expandedTitleTextAppearance="@style/TextAppearance.ExpandedTitle"
++            app:collapsedTitleGravity="center_vertical|start"
++            app:expandedTitleGravity="bottom|start">
++            <ImageView
++                android:id="@+id/heroImage"
++                android:layout_width="match_parent"
++                android:layout_height="match_parent"
++                android:scaleType="centerCrop"
++                android:importantForAccessibility="no"
++                app:layout_collapseMode="parallax" />
++            <ImageView
++                android:id="@+id/foundry_hero_preview"
++                android:layout_width="116dp"
++                android:layout_height="76dp"
++                android:layout_gravity="bottom|end"
++                android:layout_marginEnd="16dp"
++                android:layout_marginBottom="18dp"
++                android:scaleType="fitCenter"
++                android:importantForAccessibility="no"
++                app:layout_collapseMode="parallax"/>
++            <View
++                android:id="@+id/foundry_hero_scrim"
++                android:layout_width="match_parent"
++                android:layout_height="match_parent"
++                android:importantForAccessibility="no"
++                app:layout_collapseMode="parallax"/>
++            <TextView
++                android:id="@+id/foundry_hero_kicker"
++                android:layout_width="wrap_content"
++                android:layout_height="wrap_content"
++                android:layout_gravity="bottom|start"
++                android:layout_marginStart="20dp"
++                android:layout_marginBottom="60dp"
++                android:text="CRONCH LABS • THEME"
++                android:maxWidth="198dp"
++                android:ellipsize="end"
++                android:textColor="#E5DEFF"
++                android:textSize="11sp"
++                android:letterSpacing="0.13"
++                android:textStyle="bold"
++                android:maxLines="1"
++                app:layout_collapseMode="parallax"/>
++            <androidx.appcompat.widget.Toolbar
++                android:id="@+id/toolbar"
++                android:layout_width="match_parent"
++                android:layout_height="?attr/actionBarSize"
++                android:theme="@style/AppTheme.AppBarOverlay"
++                app:layout_collapseMode="pin"
++                app:titleTextColor="#FFFFFF" />
++        </com.google.android.material.appbar.CollapsingToolbarLayout>
++        <com.google.android.material.tabs.TabLayout
++            android:id="@+id/tabs"
++            android:layout_width="match_parent"
++            android:layout_height="48dp"
++            app:tabMode="fixed"
++            app:tabGravity="fill"
++            app:tabIndicatorHeight="3dp"/>
++    </com.google.android.material.appbar.AppBarLayout>
++
++    <androidx.viewpager.widget.ViewPager
++        android:id="@+id/viewpager"
++        android:layout_width="match_parent"
++        android:layout_height="match_parent"
++        app:layout_behavior="@string/appbar_scrolling_view_behavior" />
++
++    <projekt.substratum.util.views.FloatingActionMenu
++        android:id="@+id/apply_fab"
++        android:layout_width="wrap_content"
++        android:layout_height="wrap_content"
++        android:layout_gravity="bottom|end"
++        android:layout_marginEnd="22dp"
++        android:layout_marginBottom="22dp"
++        android:contentDescription="Open selected overlay actions"
++        android:src="@drawable/floating_action_button_icon"
++        android:visibility="visible" />
++
++    <com.gordonwong.materialsheetfab.DimOverlayFrameLayout
++        android:id="@+id/overlay"
++        android:layout_width="match_parent"
++        android:layout_height="match_parent" />
++
++    <io.codetail.widget.RevealLinearLayout
++        android:layout_width="match_parent"
++        android:layout_height="match_parent"
++        android:gravity="end|bottom"
++        android:orientation="vertical">
++        <androidx.cardview.widget.CardView
++            android:id="@+id/fab_sheet"
++            style="@style/Widget.MaterialSheetFab.Sheet"
++            android:layout_width="288dp"
++            android:layout_margin="16dp"
++            app:cardCornerRadius="24dp"
++            app:cardElevation="8dp"
++            app:contentPadding="0dp">
++            <LinearLayout
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content"
++                android:orientation="vertical"
++                android:paddingTop="12dp"
++                android:paddingBottom="12dp">
++                <TextView
++                    android:id="@+id/foundry_sheet_title"
++                    android:layout_width="match_parent"
++                    android:layout_height="wrap_content"
++                    android:paddingStart="20dp"
++                    android:paddingEnd="20dp"
++                    android:paddingBottom="8dp"
++                    android:text="Overlay actions"
++                    android:textSize="17sp"
++                    android:textStyle="bold"/>
++                <Switch
++                    android:id="@+id/enable_swap"
++                    android:layout_width="match_parent"
++                    android:layout_height="wrap_content"
++                    android:visibility="gone" />
++                <View android:id="@+id/fab_menu_divider"
++                    android:layout_width="match_parent" android:layout_height="1dp"
++                    android:visibility="gone"/>
++                <TextView android:id="@+id/compile_enable_selected"
++                    style="@style/TextAppearance.MaterialSheetFab.Sheet.Item"
++                    android:layout_width="match_parent" android:minHeight="54dp"
++                    android:gravity="center_vertical"
++                    android:drawableStart="@drawable/fab_menu_compile_enable"
++                    android:text="Compile &amp; apply"/>
++                <TextView android:id="@+id/compile_update_selected"
++                    style="@style/TextAppearance.MaterialSheetFab.Sheet.Item"
++                    android:layout_width="match_parent" android:minHeight="54dp"
++                    android:gravity="center_vertical"
++                    android:drawableStart="@drawable/fab_menu_compile_update"
++                    android:text="Compile &amp; install"/>
++                <TextView android:id="@+id/enable_selected"
++                    style="@style/TextAppearance.MaterialSheetFab.Sheet.Item"
++                    android:layout_width="match_parent" android:minHeight="54dp"
++                    android:gravity="center_vertical"
++                    android:drawableStart="@drawable/fab_menu_enable"
++                    android:text="Enable selected"/>
++                <TextView android:id="@+id/disable_selected"
++                    style="@style/TextAppearance.MaterialSheetFab.Sheet.Item"
++                    android:layout_width="match_parent" android:minHeight="54dp"
++                    android:gravity="center_vertical"
++                    android:drawableStart="@drawable/fab_menu_disable"
++                    android:text="Disable selected"/>
++                <TextView android:id="@+id/enable_disable_selected"
++                    style="@style/TextAppearance.MaterialSheetFab.Sheet.Item"
++                    android:layout_width="match_parent" android:minHeight="54dp"
++                    android:gravity="center_vertical"
++                    android:drawableStart="@drawable/fab_menu_enable_disable"
++                    android:text="Open selected app"/>
++            </LinearLayout>
++        </androidx.cardview.widget.CardView>
++    </io.codetail.widget.RevealLinearLayout>
++</androidx.coordinatorlayout.widget.CoordinatorLayout>
+diff --git a/app/src/main/res/layout/main_activity.xml b/app/src/main/res/layout/main_activity.xml
+index 121ca59e..fef1fd0a 100644
+--- a/app/src/main/res/layout/main_activity.xml
++++ b/app/src/main/res/layout/main_activity.xml
+@@ -17,9 +17,9 @@
+         <androidx.appcompat.widget.Toolbar
+             android:id="@+id/toolbar"
+             android:layout_width="match_parent"
+-            android:layout_height="?attr/actionBarSize"
+-            android:background="?attr/colorPrimary"
+-            android:elevation="@dimen/action_bar_elevation"
++            android:layout_height="64dp"
++            android:background="@color/foundry_surface"
++            android:elevation="0dp"
+             android:theme="@style/ToolbarTheme">
+ 
+             <LinearLayout
+@@ -32,7 +32,8 @@
+                     android:layout_width="wrap_content"
+                     android:layout_height="wrap_content"
+                     android:textColor="?android:textColorPrimary"
+-                    android:textSize="20sp" />
++                    android:textSize="22sp"
++                    android:fontFamily="sans-serif-medium" />
+ 
+                 <TextView
+                     android:id="@+id/theme_count"
+@@ -59,7 +60,7 @@
+         <View
+             android:id="@+id/bottomBar_shadow"
+             android:layout_width="match_parent"
+-            android:layout_height="5dp"
++            android:layout_height="0dp"
+             android:layout_above="@id/bottomBar"
+             android:background="@drawable/bottombar_shadow" />
+ 
+@@ -69,10 +70,12 @@
+             android:layout_height="wrap_content"
+             android:layout_alignParentBottom="true"
+             android:background="@drawable/bottombar_bar_background"
+-            android:elevation="@dimen/action_bar_elevation"
+-            app:elevation="@dimen/action_bar_elevation"
+-            app:itemIconTint="@color/bottombar_icon_text_selected"
+-            app:itemTextColor="@color/bottombar_icon_text_selected"
++            android:elevation="0dp"
++            app:elevation="0dp"
++            app:itemActiveIndicatorStyle="@style/FoundryNavigationIndicator"
++            app:itemIconSize="24dp"
++            app:itemIconTint="@color/foundry_navigation_icon"
++            app:itemTextColor="@color/foundry_navigation_text"
+             app:menu="@menu/bottombar_tabs" />
+     </RelativeLayout>
+ </layout>
+diff --git a/app/src/main/res/layout/manager_item.xml b/app/src/main/res/layout/manager_item.xml
+index 15d59faa..6bfcf492 100644
+--- a/app/src/main/res/layout/manager_item.xml
++++ b/app/src/main/res/layout/manager_item.xml
+@@ -24,12 +24,16 @@
+         android:id="@+id/overlayCard"
+         android:layout_width="match_parent"
+         android:layout_height="wrap_content"
+-        android:backgroundTint="@color/theme_card_background"
++        android:layout_marginStart="12dp"
++        android:layout_marginEnd="12dp"
++        android:layout_marginTop="4dp"
++        android:layout_marginBottom="4dp"
++        card_view:cardBackgroundColor="@color/theme_card_background"
+         android:clickable="true"
+         android:focusable="true"
+         android:foreground="?android:selectableItemBackground"
+         android:orientation="horizontal"
+-        card_view:cardCornerRadius="0dp"
++        card_view:cardCornerRadius="20dp"
+         card_view:cardElevation="0dp">
+ 
+         <RelativeLayout
+diff --git a/app/src/main/res/layout/theme_entry_card.xml b/app/src/main/res/layout/theme_entry_card.xml
+index 55bfdcdc..f1d23c72 100644
+--- a/app/src/main/res/layout/theme_entry_card.xml
++++ b/app/src/main/res/layout/theme_entry_card.xml
+@@ -21,74 +21,62 @@
+         android:id="@+id/theme_card"
+         android:layout_width="match_parent"
+         android:layout_height="wrap_content"
+-        android:layout_marginStart="4dp"
+-        android:layout_marginTop="8dp"
+-        android:layout_marginEnd="4dp"
++        android:layout_marginStart="5dp"
++        android:layout_marginTop="6dp"
++        android:layout_marginEnd="5dp"
++        android:layout_marginBottom="6dp"
+         android:clickable="true"
+         android:focusable="true"
+         android:foreground="?android:selectableItemBackground"
+         card_view:cardBackgroundColor="@color/main_screen_card_background"
+-        card_view:cardCornerRadius="5dp"
+-        card_view:cardElevation="@dimen/main_screen_card_elevation">
++        card_view:cardCornerRadius="24dp"
++        card_view:cardElevation="0dp">
+ 
+-        <RelativeLayout
++        <LinearLayout
+             android:layout_width="match_parent"
+-            android:layout_height="@dimen/special_ui_card_height"
+-            android:layout_alignParentStart="true">
++            android:layout_height="wrap_content"
++            android:orientation="vertical">
+ 
+             <ImageView
+                 android:id="@+id/theme_preview_image"
+                 android:layout_width="match_parent"
+-                android:layout_height="match_parent"
++                android:layout_height="116dp"
+                 android:contentDescription="@{themeItem.getThemeName()}"
+-                android:fitsSystemWindows="true"
+                 android:scaleType="centerCrop"
+                 app:drawable="@{themeItem.getThemeDrawable()}" />
+ 
+-            <ImageView
+-                android:layout_width="match_parent"
+-                android:layout_height="match_parent"
+-                android:importantForAccessibility="no"
+-                android:src="@drawable/special_ui_gradient" />
+-
+-            <RelativeLayout
++            <LinearLayout
+                 android:layout_width="match_parent"
+                 android:layout_height="wrap_content"
+-                android:layout_alignBottom="@id/theme_preview_image"
+-                android:gravity="bottom">
++                android:gravity="start"
++                android:orientation="vertical"
++                android:paddingStart="16dp"
++                android:paddingTop="12dp"
++                android:paddingEnd="16dp"
++                android:paddingBottom="16dp">
+ 
+                 <TextView
+                     android:id="@+id/theme_name"
+-                    android:layout_width="wrap_content"
++                    android:layout_width="match_parent"
+                     android:layout_height="wrap_content"
+-                    android:layout_alignParentEnd="true"
+-                    android:layout_gravity="end"
+-                    android:layout_marginStart="15dp"
+-                    android:layout_marginTop="10dp"
+-                    android:layout_marginEnd="15dp"
+-                    android:ellipsize="none"
+-                    android:gravity="end"
++                    android:maxLines="2"
++                    android:ellipsize="end"
+                     android:text="@{themeItem.getThemeName()}"
+                     android:textColor="@color/main_screen_card_theme_title_special"
+-                    android:textSize="18sp"
++                    android:textSize="17sp"
+                     android:textStyle="bold" />
+ 
+                 <TextView
+                     android:id="@+id/theme_author"
+-                    android:layout_width="wrap_content"
++                    android:layout_width="match_parent"
+                     android:layout_height="wrap_content"
+-                    android:layout_below="@+id/theme_name"
+-                    android:layout_alignParentEnd="true"
+-                    android:layout_gravity="end"
+-                    android:layout_marginStart="15dp"
+-                    android:layout_marginEnd="15dp"
+-                    android:layout_marginBottom="10dp"
+-                    android:gravity="end"
++                    android:layout_marginTop="5dp"
++                    android:maxLines="3"
++                    android:ellipsize="end"
+                     android:text="@{themeItem.getThemeAuthor()}"
+                     android:textColor="@color/main_screen_card_theme_author_special"
+                     android:textSize="12sp" />
+-            </RelativeLayout>
+-        </RelativeLayout>
+-
++            </LinearLayout>
++        </LinearLayout>
+     </androidx.cardview.widget.CardView>
+ </layout>
+diff --git a/app/src/main/res/values-night-v31/foundry_palette.xml b/app/src/main/res/values-night-v31/foundry_palette.xml
+new file mode 100644
+index 00000000..72388fcd
+--- /dev/null
++++ b/app/src/main/res/values-night-v31/foundry_palette.xml
+@@ -0,0 +1,13 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <!-- Foundry looks at public Android palette resources; no global changes. -->
++    <color name="foundry_surface">@android:color/system_neutral1_900</color>
++    <color name="foundry_surface_container">@android:color/system_neutral2_800</color>
++    <color name="foundry_on_surface">@android:color/system_neutral1_50</color>
++    <color name="foundry_on_variant">@android:color/system_neutral2_200</color>
++    <color name="foundry_primary">@android:color/system_accent1_200</color>
++    <color name="foundry_on_primary">@android:color/system_accent1_900</color>
++    <color name="foundry_primary_container">@android:color/system_accent1_800</color>
++    <color name="foundry_on_container">@android:color/system_accent1_100</color>
++    <color name="foundry_outline">@android:color/system_neutral2_400</color>
++</resources>
+diff --git a/app/src/main/res/values-night/colors.xml b/app/src/main/res/values-night/colors.xml
+index d6f250f5..e1fe7497 100644
+--- a/app/src/main/res/values-night/colors.xml
++++ b/app/src/main/res/values-night/colors.xml
+@@ -6,20 +6,20 @@
+   -->
+ 
+ <resources>
+-    <color name="colorPrimary">#212121</color>
+-    <color name="colorPrimaryDark">@color/colorPrimary</color>
+-    <color name="colorAccent">#C59BFF</color>
++    <color name="colorPrimary">@color/foundry_surface</color>
++    <color name="colorPrimaryDark">@color/foundry_surface</color>
++    <color name="colorAccent">@color/foundry_primary</color>
+     <color name="colorRipple">#73ffffff</color>
+-    <color name="navigationBarColor">@color/colorPrimaryDark</color>
++    <color name="navigationBarColor">@color/foundry_surface</color>
+     <color name="navigation_bar_divider">@android:color/transparent</color>
+-    <color name="statusBarColor">@color/colorPrimaryDark</color>
++    <color name="statusBarColor">@color/foundry_surface</color>
+ 
+     <color name="lunchbar_background">@color/colorPrimary</color>
+     <color name="lunchbar_text">@android:color/white</color>
+ 
+-    <color name="bottombar_icon_inactive_tint">#64ffffff</color>
++    <color name="bottombar_icon_inactive_tint">@color/foundry_on_variant</color>
+ 
+-    <color name="floatui_dialog_background">#000000</color>
++    <color name="floatui_dialog_background">@color/foundry_surface_container</color>
+ 
+     <color name="tab_defaults_icon_tint">@android:color/black</color>
+ 
+@@ -29,22 +29,22 @@
+     <color name="splashscreen_background">#ff000000</color>
+     <color name="dialog_text_color">#ffffffff</color>
+ 
+-    <color name="main_screen_card_background">#212021</color>
+-    <color name="main_screen_card_theme_title">#ffffffff</color>
++    <color name="main_screen_card_background">@color/foundry_surface_container</color>
++    <color name="main_screen_card_theme_title">@color/foundry_on_surface</color>
+ 
+-    <color name="theme_information_background">#0e0e0e</color>
+-    <color name="theme_information_card_subtext">@android:color/white</color>
++    <color name="theme_information_background">@color/foundry_surface</color>
++    <color name="theme_information_card_subtext">@color/foundry_on_variant</color>
+ 
+-    <color name="overlay_not_installed_list_entry">#81ffffff</color>
++    <color name="overlay_not_installed_list_entry">@color/foundry_on_surface</color>
+ 
+-    <color name="window_bg">@android:color/background_dark</color>
++    <color name="window_bg">@color/foundry_surface</color>
+ 
+-    <color name="material_drawer_icon_color">#ffffffff</color>
++    <color name="material_drawer_icon_color">@color/foundry_on_surface</color>
+ 
+-    <color name="fab_menu_background_card">@color/colorPrimary</color>
+-    <color name="fab_menu_icon_color">#ffffffff</color>
+-    <color name="fab_menu_text_color">#deffffff</color>
++    <color name="fab_menu_background_card">@color/foundry_surface_container</color>
++    <color name="fab_menu_icon_color">@color/foundry_on_surface</color>
++    <color name="fab_menu_text_color">@color/foundry_on_surface</color>
+     <color name="fab_menu_divider">#4affffff</color>
+-    <color name="fab_background_color">#363636</color>
++    <color name="fab_background_color">@color/foundry_primary_container</color>
+ 
+ </resources>
+diff --git a/app/src/main/res/values-night/foundry_palette.xml b/app/src/main/res/values-night/foundry_palette.xml
+new file mode 100644
+index 00000000..29df9f60
+--- /dev/null
++++ b/app/src/main/res/values-night/foundry_palette.xml
+@@ -0,0 +1,15 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <!-- Foundry looks at public Android palette resources; no global changes. -->
++    <color name="foundry_surface">#15131A</color>
++    <color name="foundry_surface_container">#24212A</color>
++    <color name="foundry_on_surface">#F0EAF4</color>
++    <color name="foundry_on_variant">#CEC4D5</color>
++    <color name="foundry_primary">#C59BFF</color>
++    <color name="foundry_on_primary">#231539</color>
++    <color name="foundry_primary_container">#49335F</color>
++    <color name="foundry_on_container">#F1E1FF</color>
++    <color name="foundry_outline">#938A9D</color>
++    <color name="foundry_brand">#C59BFF</color>
++    <color name="foundry_brand_gold">#FFCC73</color>
++</resources>
+diff --git a/app/src/main/res/values-v27/styles.xml b/app/src/main/res/values-v27/styles.xml
+index e67a8da1..a52dee72 100644
+--- a/app/src/main/res/values-v27/styles.xml
++++ b/app/src/main/res/values-v27/styles.xml
+@@ -7,18 +7,8 @@
+ 
+ <resources>
+ 
+-    <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+-        <item name="colorPrimary">@color/colorPrimary</item>
+-        <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
+-        <item name="colorAccent">@color/colorAccent</item>
+-        <item name="android:windowBackground">@color/window_bg</item>
+-        <item name="android:navigationBarColor">@color/navigationBarColor</item>
+-        <item name="android:navigationBarDividerColor">@color/navigation_bar_divider</item>
+-        <item name="android:statusBarColor">@color/statusBarColor</item>
+-        <item name="android:windowLightStatusBar">@bool/windowLightStatusBar</item>
+-        <item name="android:windowLightNavigationBar">@bool/windowLightNavigationBar</item>
+-        <item name="preferenceTheme">@style/PreferenceThemeOverlay.v14.Material</item>
+-    </style>
++    <!-- AppTheme is intentionally defined only in values/styles.xml; inheriting a
++         qualified legacy AppCompat theme broke Material navigation on API 27+. -->
+ 
+     <style name="AppTheme.InformationActivity" parent="AppTheme">
+         <item name="android:windowActionBarOverlay">true</item>
+diff --git a/app/src/main/res/values-v31/foundry_palette.xml b/app/src/main/res/values-v31/foundry_palette.xml
+new file mode 100644
+index 00000000..3d9e2d97
+--- /dev/null
++++ b/app/src/main/res/values-v31/foundry_palette.xml
+@@ -0,0 +1,13 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <!-- Foundry looks at public Android palette resources; no global changes. -->
++    <color name="foundry_surface">@android:color/system_neutral1_10</color>
++    <color name="foundry_surface_container">@android:color/system_neutral2_50</color>
++    <color name="foundry_on_surface">@android:color/system_neutral1_900</color>
++    <color name="foundry_on_variant">@android:color/system_neutral2_700</color>
++    <color name="foundry_primary">@android:color/system_accent1_600</color>
++    <color name="foundry_on_primary">@android:color/system_accent1_0</color>
++    <color name="foundry_primary_container">@android:color/system_accent1_100</color>
++    <color name="foundry_on_container">@android:color/system_accent1_900</color>
++    <color name="foundry_outline">@android:color/system_neutral2_500</color>
++</resources>
+diff --git a/app/src/main/res/values/colors.xml b/app/src/main/res/values/colors.xml
+index 91c74328..2cd2e85c 100644
+--- a/app/src/main/res/values/colors.xml
++++ b/app/src/main/res/values/colors.xml
+@@ -6,22 +6,22 @@
+   -->
+ 
+ <resources>
+-    <color name="colorPrimary">#FFF</color>
+-    <color name="colorPrimaryDark">#f4f4f4</color>
+-    <color name="colorAccent">#8051B8</color>
++    <color name="colorPrimary">@color/foundry_surface</color>
++    <color name="colorPrimaryDark">@color/foundry_surface</color>
++    <color name="colorAccent">@color/foundry_primary</color>
+     <color name="colorRipple">#73777777</color>
+-    <color name="navigationBarColor">#ff000000</color>
+-    <color name="statusBarColor">@color/colorPrimaryDark</color>
++    <color name="navigationBarColor">@color/foundry_surface</color>
++    <color name="statusBarColor">@color/foundry_surface</color>
+ 
+     <color name="lunchbar_background">@android:color/white</color>
+     <color name="lunchbar_text">@android:color/black</color>
+ 
+     <drawable name="bottombar_bar_background">@color/colorPrimary</drawable>
+-    <color name="bottombar_icon_inactive_tint">#64000000</color>
++    <color name="bottombar_icon_inactive_tint">@color/foundry_on_variant</color>
+ 
+     <color name="main_activity_alert_button_color">#df3b3b3b</color>
+ 
+-    <color name="floatui_dialog_background">#ffffff</color>
++    <color name="floatui_dialog_background">@color/foundry_surface_container</color>
+     <color name="floatui_dialog_button_color">@color/colorAccent</color>
+ 
+     <color name="bottom_sheet_dialog_background">@color/main_screen_card_background</color>
+@@ -77,29 +77,29 @@
+     <color name="showcase_card_text">@android:color/white</color>
+     <color name="showcase_card_installed_text">#d0ffffff</color>
+ 
+-    <color name="main_screen_card_background">#fffafafa</color>
+-    <color name="main_screen_card_theme_title">#ff000000</color>
+-    <color name="main_screen_card_theme_title_special">#ffffffff</color>
+-    <color name="main_screen_card_theme_author_special">#d0ffffff</color>
+-    <color name="theme_card_background">@color/main_screen_card_background</color>
++    <color name="main_screen_card_background">@color/foundry_surface_container</color>
++    <color name="main_screen_card_theme_title">@color/foundry_on_surface</color>
++    <color name="main_screen_card_theme_title_special">@color/foundry_on_surface</color>
++    <color name="main_screen_card_theme_author_special">@color/foundry_on_variant</color>
++    <color name="theme_card_background">@color/foundry_surface_container</color>
+ 
+     <color name="wallpaper_bg_background">@android:color/black</color>
+ 
+-    <color name="theme_information_background">#ffeeeeee</color>
+-    <color name="theme_information_card_subtext">@android:color/darker_gray</color>
++    <color name="theme_information_background">@color/foundry_surface</color>
++    <color name="theme_information_card_subtext">@color/foundry_on_variant</color>
+ 
+     <color name="settings_title_color">@color/colorAccent</color>
+ 
+-    <color name="material_drawer_icon_color">#ff000000</color>
++    <color name="material_drawer_icon_color">@color/foundry_on_surface</color>
+ 
+     <color name="overlay_installed_not_active">#ff4081</color>
+     <color name="overlay_installed_list_entry">#00c853</color>
+     <color name="overlay_not_enabled_list_entry">#ef6c00</color>
+-    <color name="overlay_not_installed_list_entry">#4c000000</color>
++    <color name="overlay_not_installed_list_entry">@color/foundry_on_surface</color>
+     <color name="overlay_update_available">#d4b400</color>
+     <color name="overlay_update_not_needed">#008c3a</color>
+ 
+-    <color name="window_bg">@android:color/background_light</color>
++    <color name="window_bg">@color/foundry_surface</color>
+     <color name="window_bg_glass">#c8000000</color>
+     <color name="cropper_bg_glass">#c8000000</color>
+ 
+@@ -111,11 +111,11 @@
+     <color name="slide_6">#f9da7c</color>
+ 
+     <color name="fab_icon_success">#00c853</color>
+-    <color name="fab_menu_background_card">#ffffffff</color>
+-    <color name="fab_menu_icon_color">#ff000000</color>
+-    <color name="fab_menu_text_color">#de000000</color>
++    <color name="fab_menu_background_card">@color/foundry_surface_container</color>
++    <color name="fab_menu_icon_color">@color/foundry_on_surface</color>
++    <color name="fab_menu_text_color">@color/foundry_on_surface</color>
+     <color name="fab_menu_divider">#4a000000</color>
+-    <color name="fab_background_color">@color/colorAccent</color>
++    <color name="fab_background_color">@color/foundry_primary_container</color>
+ 
+     <color name="app_shortcut_icon_color">#ffffffff</color>
+     <color name="app_shortcut_icon_background_color">@color/substratum_blue</color>
+diff --git a/app/src/main/res/values/foundry_palette.xml b/app/src/main/res/values/foundry_palette.xml
+new file mode 100644
+index 00000000..40857bdd
+--- /dev/null
++++ b/app/src/main/res/values/foundry_palette.xml
+@@ -0,0 +1,15 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <!-- Foundry looks at public Android palette resources; no global changes. -->
++    <color name="foundry_surface">#FFFBFE</color>
++    <color name="foundry_surface_container">#F1EDF4</color>
++    <color name="foundry_on_surface">#201D26</color>
++    <color name="foundry_on_variant">#524C5B</color>
++    <color name="foundry_primary">#7148A4</color>
++    <color name="foundry_on_primary">#FFFFFF</color>
++    <color name="foundry_primary_container">#EBDCFF</color>
++    <color name="foundry_on_container">#281442</color>
++    <color name="foundry_outline">#79737D</color>
++    <color name="foundry_brand">#8051B8</color>
++    <color name="foundry_brand_gold">#FFCC73</color>
++</resources>
+diff --git a/app/src/main/res/values/styles.xml b/app/src/main/res/values/styles.xml
+index b031d670..19a376aa 100644
+--- a/app/src/main/res/values/styles.xml
++++ b/app/src/main/res/values/styles.xml
+@@ -7,19 +7,42 @@
+ 
+ <resources>
+ 
+-    <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+-        <item name="colorPrimary">@color/colorPrimary</item>
++    <style name="AppTheme" parent="Theme.Material3.DayNight.NoActionBar">
++        <item name="colorPrimary">@color/foundry_primary</item>
+         <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
+-        <item name="colorAccent">@color/colorAccent</item>
++        <item name="colorOnPrimary">@color/foundry_on_primary</item>
++        <item name="colorSecondary">@color/foundry_primary</item>
++        <item name="colorOnSecondary">@color/foundry_on_primary</item>
++        <item name="colorSurface">@color/foundry_surface</item>
++        <item name="colorOnSurface">@color/foundry_on_surface</item>
++        <item name="colorSurfaceVariant">@color/foundry_surface_container</item>
++        <item name="colorOnSurfaceVariant">@color/foundry_on_variant</item>
++        <item name="colorPrimaryContainer">@color/foundry_primary_container</item>
++        <item name="colorOnPrimaryContainer">@color/foundry_on_container</item>
++        <item name="colorOutline">@color/foundry_outline</item>
++        <item name="android:colorAccent">@color/foundry_primary</item>
++        <item name="colorAccent">@color/foundry_primary</item>
+         <item name="android:windowBackground">@color/window_bg</item>
+         <item name="android:navigationBarColor">@color/navigationBarColor</item>
++        <item name="android:navigationBarDividerColor">@color/navigation_bar_divider</item>
+         <item name="android:statusBarColor">@color/statusBarColor</item>
+         <item name="android:windowLightStatusBar">@bool/windowLightStatusBar</item>
++        <item name="android:windowLightNavigationBar">@bool/windowLightNavigationBar</item>
+         <item name="android:toolbarStyle">@style/ToolbarTheme</item>
+         <item name="preferenceTheme">@style/PreferenceThemeOverlay</item>
+         <item name="colorControlHighlight">@color/colorRipple</item>
+     </style>
+ 
++    <style name="FoundryNavigationIndicator" parent="Widget.Material3.BottomNavigationView.ActiveIndicator">
++        <item name="android:color">@color/foundry_primary_container</item>
++        <item name="shapeAppearance">@style/FoundryNavigationIndicatorShape</item>
++    </style>
++
++    <style name="FoundryNavigationIndicatorShape" parent="">
++        <item name="cornerFamily">rounded</item>
++        <item name="cornerSize">50%</item>
++    </style>
++
+     <style name="AppTheme.AppBarOverlay" parent="ThemeOverlay.AppCompat.Dark.ActionBar" />
+ 
+     <style name="AppTheme.DialogAlert" parent="@android:style/Theme.DeviceDefault.Light.Dialog.Alert" />
+diff --git a/docs/foundry-stage11.md b/docs/foundry-stage11.md
+new file mode 100644
+index 00000000..db191015
+--- /dev/null
++++ b/docs/foundry-stage11.md
+@@ -0,0 +1,20 @@
++# Overlay Foundry 1029 startup hotfix QA
++
++This build changes the app's own UI using Android's published dynamic color resources (Android 12+); no system palette changes are made. Original Substratum navigation, theme catalog/card structure, settings, Manager, priorities, profiles and circular action sheet remain. The app presents compact 170dp illustrated theme detail headers, app transitions using actual theme labels, rounded Material cards, a five-color swatch selector and real native status. The five CRONCH Purple, Blue, Rose, Green and Amber choices are explicitly presets of a single signed controlled Color Preview target (the signed preview and theme APKs are required for this demo; the third precompiled legacy overlay is optional); they are not separate compatible system themes. External installed theme packages remain discoverable. Dark, light and follow-system app appearance use app-local public palette resources.
++
++1026 physical evidence: native AAPT2 compile/sign/install, blue/pink/green applied and disable restored gray. 1027 host verified, signed and publicly prereleased; physical Moto verified root but the new apply transaction safely refused conflict with the still-enabled previous 1026 test overlay. 1028's new UI and transaction remain physical-device-test pending.
++
++The cloud build host lost earlier debug signing keys. This 1028 QA is deliberately a separate package (projekt.substratum.cronchqa.stage11) signed with a new locally generated QA key and an independent generated overlay identity (org.cronch.foundry1028.o…). Do not uninstall previous QA apps while they own overlays; the app never adopts or updates prior packages on name/prefix alone. The exact 1026 preview conflict is surfaced as a safe handoff: user confirms opening the pinned, signer-verified 1026 manager, which can disable its own overlay. No direct cross-app disable is performed without the old generated signing identity and ownership record. The independently pinned original purple fixture can be disabled via its existing confirmation path. Preserve Android's current authorization policy; protected and system-owned/Material You overlays are inspection-only. Broader support remains under active research.
++
++Run tests/modernoms/run_foundry_1028.sh for host compiler, manifest and native-plan assertions (requires SDK35/JDK21); check_foundry_stage11.py verifies source integration, five UI variants, original actions, exact native inputs and the current isolated identity. Source/host checks do not execute native Android OMS.
++
++## Future durable QA signing
++The prior 1028 QA public certificate fingerprint was b90541d179a5f9a4e3db858651c9ed2d755c8836382feb8ed8abd6f0c5e4466d. Local signing uses qa/modernoms/sign-foundry-qa.sh and verifies the public certificate before and after signing. No key or password is stored in source, APK, or source archives.
++
++For a separately reviewed future CI signing workflow, use repository-encrypted secrets FOUNDRY_QA_KEYSTORE_B64 and FOUNDRY_QA_PASSWORD. The runner would decode the encrypted secret value into a mode-0600 temporary PKCS12 file, write the password into a mode-0600 temporary file without displaying it, invoke the script via path environment variables, and remove both temporary files on completion. Do not log secret material, upload signing inputs as artifacts, or use this recipe for a production release. The repository's encrypted secret setup has not been completed; no hosted signing workflow has been installed. A local key in the transient cloud build environment does not guarantee persistence across workspace resets.
++
++## 1029 startup hotfix and CI
++
++1028 crashed before launch on the Moto Android 16 because the API-27 AppCompat theme override left a required Material navigation attribute unresolved. 1029 removes that qualified override and provides explicit active-indicator resources. `tests/modernoms/check_startup_theme.py` checks both the source and compiled APK resources.
++
++The CI build regenerates the pinned public native compiler inputs and extracts only the exact signed demonstration fixtures from the already-published 1027 QA APK. It uses a new disposable QA signing identity because the prior 1028 key was lost. This is not an in-place update for the old 1028 install. The verified CI artifact is not a GitHub Release, and a fresh installation requires a separate normal root grant. No signing private material is committed, published or included in artifacts. Physical launch and device-side transactions still require testing.
+diff --git a/gradle/wrapper/gradle-wrapper.properties b/gradle/wrapper/gradle-wrapper.properties
+index 19cfad96..cce662ec 100644
+--- a/gradle/wrapper/gradle-wrapper.properties
++++ b/gradle/wrapper/gradle-wrapper.properties
+@@ -3,3 +3,4 @@ distributionPath=wrapper/dists
+ distributionUrl=https\://services.gradle.org/distributions/gradle-8.9-bin.zip
+ zipStoreBase=GRADLE_USER_HOME
+ zipStorePath=wrapper/dists
++distributionSha256Sum=d725d707bfabd4dfdc958c624003b3c80accc03f7037b5122c4b1d0ef15cecab
+diff --git a/qa/modernoms/FullAppManifest.xml b/qa/modernoms/FullAppManifest.xml
+index 3d3eead5..4af43499 100644
+--- a/qa/modernoms/FullAppManifest.xml
++++ b/qa/modernoms/FullAppManifest.xml
+@@ -12,7 +12,7 @@
+       <package android:name="org.cronch.fixtures.purpletheme.overlay"/><intent><action android:name="projekt.substratum.THEME"/></intent>
+       <intent><action android:name="android.intent.action.VIEW"/><data android:mimeType="application/vnd.android.package-archive"/></intent></queries>
+     <uses-permission-sdk-23 tools:node="removeAll"/>
+-    <application android:name="projekt.substratum.Substratum" tools:replace="android:allowBackup" android:allowBackup="false" android:label="Overlay Foundry • QA 1027" android:icon="@mipmap/foundry_launcher" android:roundIcon="@mipmap/foundry_launcher_round"
++    <application android:name="projekt.substratum.Substratum" tools:replace="android:allowBackup" android:allowBackup="false" android:label="Overlay Foundry • QA 1028" android:icon="@mipmap/foundry_launcher" android:roundIcon="@mipmap/foundry_launcher_round"
+         android:theme="@style/AppTheme" android:usesCleartextTraffic="false">
+         <activity android:name="projekt.substratum.MainActivity"
+                   android:exported="true">
+diff --git a/qa/modernoms/ci-build-1029.sh b/qa/modernoms/ci-build-1029.sh
+new file mode 100755
+index 00000000..c7ee6be8
+--- /dev/null
++++ b/qa/modernoms/ci-build-1029.sh
+@@ -0,0 +1,75 @@
++#!/usr/bin/env bash
++# Source-only reproducible QA build; physical Android execution is not claimed.
++set -euo pipefail
++cd "$(dirname "$0")/../.."
++: "${JAVA_HOME:?}" "${ANDROID_HOME:?}"
++bt="$ANDROID_HOME/build-tools/35.0.0"
++test -x "$bt/aapt2"; test -f "$ANDROID_HOME/platforms/android-35/android.jar"
++patchelf --version | grep -Fx 'patchelf 0.18.0'
++w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
++cp qa/modernoms/aapt2-package-lock.json "$w/exact-lock.json"
++python3 qa/modernoms/bundle-android-aapt2.py "$w/native" "$(command -v patchelf)"
++python3 - "$w/exact-lock.json" <<'PY'
++import json,pathlib,sys
++old=json.loads(pathlib.Path(sys.argv[1]).read_text());new=json.loads(pathlib.Path('qa/modernoms/aapt2-package-lock.json').read_text())
++key=lambda j:{r['file']:r for r in j['repacked_elf']}
++assert old['source_packages']==new['source_packages'] and key(old)==key(new)
++assert len(key(new))==54
++print('PASS exact locked 54 native ELF hashes, dependency closure, and source-package provenance')
++PY
++cp "$w/exact-lock.json" qa/modernoms/aapt2-package-lock.json
++# Extract only the three known demonstration APKs, from an already-public,
++# SHA-256-pinned 1027 QA APK. Never introduce a changed fixture identity.
++curl --fail --silent --show-error --location --retry 2 --max-time 180 'https://github.com/crabcakes97/substratum/releases/download/overlay-foundry-1027-qa/Overlay-Foundry-1027-QA-arm64.apk' -o "$w/1027.apk"
++printf '%s  %s\n' 970a1213c8266b2a86af31d6091ce483834c86586b57add33f41d493b2b34df3 "$w/1027.apk" |sha256sum -c
++python3 - "$w/1027.apk" <<'PY'
++import hashlib,pathlib,sys,zipfile
++p=pathlib.Path('app/src/main/assets/cronch_fixture');p.mkdir(parents=True,exist_ok=True)
++expected={'CRONCH-Color-Preview.apk':'f30ff0dc65c246659aad8556a2bfe6c9d65d1cae98e4f91d3e456db142ed3bfa','CRONCH-Purple-Theme.apk':'2e0c0ceac3d21f0b8ee626f8d5593330464466369ede26e956e954fb8e6bb8b9','CRONCH-Purple-Overlay.apk':'30072ec54343f9649cb4b4634da1ba2134d3513ca73dd11d71d1816e2a3f7d75'}
++with zipfile.ZipFile(sys.argv[1]) as z:
++ for name,sha in expected.items():
++  d=z.read('assets/cronch_fixture/'+name);assert hashlib.sha256(d).hexdigest()==sha,name;(p/name).write_bytes(d)
++print('PASS exact previously public signed fixture bytes')
++PY
++for f in app/src/main/assets/cronch_fixture/*.apk; do
++ "$bt/apksigner" verify --verbose --print-certs "$f" > "$w/fixture.txt"
++ grep -q 'Signer #1 certificate SHA-256 digest: e533a812fc04fa37eeeda7d2161462134f031b80287fc5a95b5044bf30e3b37e' "$w/fixture.txt"
++done
++python3 tests/modernoms/check_startup_theme.py
++bash tests/modernoms/run_foundry_1028.sh
++# Independent migration safety host test.
++mkdir "$w/test"
++"$JAVA_HOME/bin/javac" --release 8 -d "$w/test" app/src/main/java/projekt/substratum/modernoms/OmsInventory.java app/src/main/java/projekt/substratum/modernoms/LegacyMigrationPolicy.java tests/modernoms/LegacyMigrationPolicyTest.java
++"$JAVA_HOME/bin/java" -cp "$w/test" projekt.substratum.modernoms.LegacyMigrationPolicyTest
++./gradlew --no-daemon :app:assembleDebug
++in=app/build/outputs/apk/debug/app-debug.apk
++test -f "$in"
++python3 tests/modernoms/check_startup_theme.py "$in"
++# Compare every packaged native ELF and exact fixture byte to known inputs.
++python3 - "$in" <<'PY'
++import json,hashlib,pathlib,zipfile,sys
++root=pathlib.Path('app/src/main');l=json.loads(pathlib.Path('qa/modernoms/aapt2-package-lock.json').read_text())
++with zipfile.ZipFile(sys.argv[1]) as z:
++ expected={r['file']:r['sha256'] for r in l['repacked_elf']};native={n.removeprefix('lib/arm64-v8a/'):hashlib.sha256(z.read(n)).hexdigest() for n in z.namelist() if n.startswith('lib/arm64-v8a/') and n.endswith('.so')};assert native==expected
++ for f in (root/'assets/cronch_fixture').glob('*.apk'): assert z.read('assets/cronch_fixture/'+f.name)==f.read_bytes(),f
++print('PASS packaged 54 exact native ELF and three fixture APKs')
++PY
++# New disposable CI QA signing identity. No private signing data is retained.
++export FOUNDRY_EPHEMERAL_PASS
++FOUNDRY_EPHEMERAL_PASS=$(openssl rand -hex 32)
++"$JAVA_HOME/bin/keytool" -genkeypair -keystore "$w/qa.p12" -storetype PKCS12 -alias qa -keyalg RSA -keysize 3072 -validity 3650 -dname 'CN=Overlay Foundry 1029 disposable QA' -storepass:env FOUNDRY_EPHEMERAL_PASS -keypass:env FOUNDRY_EPHEMERAL_PASS >/dev/null 2>&1
++"$bt/zipalign" -p -f 4 "$in" "$w/aligned.apk"
++mkdir -p foundry-verified
++out=foundry-verified/Overlay-Foundry-1029-QA-arm64.apk
++"$bt/apksigner" sign --ks "$w/qa.p12" --ks-key-alias qa --ks-pass env:FOUNDRY_EPHEMERAL_PASS --key-pass env:FOUNDRY_EPHEMERAL_PASS --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled false --out "$out" "$w/aligned.apk"
++unset FOUNDRY_EPHEMERAL_PASS
++"$bt/apksigner" verify --verbose --print-certs "$out" | tee foundry-verified/signature.txt
++grep -Fq 'Verified using v2 scheme (APK Signature Scheme v2): true' foundry-verified/signature.txt
++"$bt/zipalign" -c -p 4 "$out"
++"$bt/aapt2" dump badging "$out" | tee foundry-verified/badging.txt
++grep -q "package: name='projekt.substratum.cronchqa.stage11' versionCode='1029'" foundry-verified/badging.txt
++# Signing cannot change resources; confirm actual final artifact too.
++python3 tests/modernoms/check_startup_theme.py "$out"
++(cd foundry-verified && sha256sum Overlay-Foundry-1029-QA-arm64.apk > SHA256SUMS)
++git rev-parse HEAD > foundry-verified/source-commit.txt
++printf '%s\n' 'Signed with new disposable QA certificate; cannot update prior differently signed QA build. Host/linked APK checks only; physical launch remains unverified.' > foundry-verified/QA-NOTES.txt
+diff --git a/qa/modernoms/sign-foundry-qa.sh b/qa/modernoms/sign-foundry-qa.sh
+new file mode 100755
+index 00000000..c58c6ac5
+--- /dev/null
++++ b/qa/modernoms/sign-foundry-qa.sh
+@@ -0,0 +1,23 @@
++#!/usr/bin/env bash
++# Local QA resigning recipe. Do not use set -x or echo credentials.
++set -euo pipefail
++: "${JAVA_HOME:?JAVA_HOME must be the verified host JDK}"
++: "${ANDROID_HOME:?ANDROID_HOME must be the verified host Android SDK}"
++: "${FOUNDRY_QA_KEYSTORE:?path to encrypted QA key store}"
++: "${FOUNDRY_QA_PASSWORD_FILE:?path to private password file}"
++if [ "$#" -ne 2 ]; then echo "Usage: sign-foundry-qa.sh input.apk output.apk" >&2; exit 2; fi
++in="$1"; out="$2"
++test -f "$in"; test ! -e "$out"
++export PATH="$JAVA_HOME/bin:$PATH"
++expected=b90541d179a5f9a4e3db858651c9ed2d755c8836382feb8ed8abd6f0c5e4466d
++bt="$ANDROID_HOME/build-tools/35.0.0"
++w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
++keytool -exportcert -alias foundry-qa -keystore "$FOUNDRY_QA_KEYSTORE" -storepass:file "$FOUNDRY_QA_PASSWORD_FILE" -file "$w/public.der" >/dev/null 2>&1
++test "$(sha256sum "$w/public.der"|cut -d' ' -f1)" = "$expected"
++"$bt/apksigner" sign --ks "$FOUNDRY_QA_KEYSTORE" --ks-key-alias foundry-qa --ks-pass "file:$FOUNDRY_QA_PASSWORD_FILE" --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled false --out "$out" "$in"
++"$bt/apksigner" verify --verbose --print-certs "$out" > "$w/verify.txt"
++grep -q "Signer #1 certificate SHA-256 digest: $expected" "$w/verify.txt"
++grep -q 'Verified using v2 scheme (APK Signature Scheme v2): true' "$w/verify.txt"
++"$bt/zipalign" -c -p 4 "$out"
++sha256sum "$out"
++echo "PASS stable QA signing certificate $expected"
+diff --git a/tests/modernoms/FoundryTransactionPolicy1028Test.java b/tests/modernoms/FoundryTransactionPolicy1028Test.java
+new file mode 100644
+index 00000000..0f1086fc
+--- /dev/null
++++ b/tests/modernoms/FoundryTransactionPolicy1028Test.java
+@@ -0,0 +1,26 @@
++package projekt.substratum.modernoms;
++public final class FoundryTransactionPolicy1028Test {
++    private static final String ID="org.cronch.foundry1028.o94a9f9db0bc54ec4294aa2c8",TARGET="org.cronch.fixtures.colorpreview",GROUP="CronchPublic",CATEGORY="org.cronch.generated.public_resources";
++    private static int n;
++    static void check(boolean v){n++;if(!v)throw new AssertionError("check "+n);}
++    static void reject(Runnable f){try{f.run();throw new AssertionError("Expected refusal");}catch(IllegalArgumentException expected){n++;}}
++    public static void main(String[] args)throws Exception{
++        String tree="N: android=http://schemas.android.com/apk/res/android (line=1)\n  E: manifest (line=1)\n    A: package=\""+ID+"\" (Raw: \""+ID+"\")\n      E: uses-sdk (line=1)\n      E: overlay (line=1)\n"
++            +"        A: http://schemas.android.com/apk/res/android:targetPackage(0x01010021)=\""+TARGET+"\" (Raw: \""+TARGET+"\")\n        A: http://schemas.android.com/apk/res/android:category(0x010103e8)=\""+CATEGORY+"\" (Raw: \""+CATEGORY+"\")\n        A: http://schemas.android.com/apk/res/android:targetName(0x0101044d)=\""+GROUP+"\" (Raw: \""+GROUP+"\")\n        A: http://schemas.android.com/apk/res/android:isStatic(0x0101055a)=false\n        A: http://schemas.android.com/apk/res/android:resourcesMap(0x01010609)=@0x7f020000\n"
++            +"      E: application (line=1)\n        A: http://schemas.android.com/apk/res/android:hasCode(0x0101000c)=false\n        A: http://schemas.android.com/apk/res/android:allowBackup(0x01010280)=false\n          E: meta-data (line=1)\n";
++        check(FoundryManifestPolicy.verify(tree,ID,TARGET,GROUP,CATEGORY));
++        for(String bad:new String[]{tree.replace(TARGET,"com.android.systemui"),tree.replace(ID,"org.cronch.bad"),tree.replace(GROUP,"Other"),tree.replace(CATEGORY,"android.theme.customization"),tree.replace("isStatic(0x0101055a)=false","isStatic(0x0101055a)=true"),tree.replace("hasCode(0x0101000c)=false","hasCode(0x0101000c)=true"),tree.replace("@0x7f020000","@null"),tree+"      E: uses-permission (line=1)\n",tree+"        E: activity (line=1)\n",tree+"    A: package=\""+ID+"\"\n",""})
++            check(!FoundryManifestPolicy.verify(bad,ID,TARGET,GROUP,CATEGORY));
++        if(args.length>0){String d=new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(args[0])),java.nio.charset.StandardCharsets.UTF_8);check(FoundryManifestPolicy.verify(d,ID,TARGET,GROUP,CATEGORY));}
++        String install=FoundryInstallPlan.install(0,ID,4096);
++        check(install.equals("/system/bin/pm install -r --user 0 --pkg "+ID+" -S 4096 -"));
++        check(FoundryInstallPlan.install(10,ID,1024).contains("--user 10"));
++        check(!install.contains(" -d ")&&!install.contains(" -g ")&&!install.contains(" -t ")&&!install.contains("--force"));
++        check(FoundryInstallPlan.uninstallNew(0,ID).equals("/system/bin/pm uninstall --user 0 "+ID));
++        reject(()->FoundryInstallPlan.install(-1,ID,10));reject(()->FoundryInstallPlan.install(0,ID,0));reject(()->FoundryInstallPlan.install(0,ID,16777217));
++        reject(()->FoundryInstallPlan.install(0,"org.cronch.generated.o94a9f9db0bc54ec4294aa2c8",1));reject(()->FoundryInstallPlan.install(0,"com.android.systemui",1));reject(()->FoundryInstallPlan.install(0,"org.cronch.foundry.o94a9f9db0bc54ec4294aa2c8",1));
++        reject(()->FoundryInstallPlan.install(0,ID+";echo 1",1));reject(()->FoundryInstallPlan.uninstallNew(0,"com.android.systemui"));
++        check(FoundryInstallPlan.success(0,"Success\n"));check(!FoundryInstallPlan.success(1,"Success"));check(!FoundryInstallPlan.success(0,"Not Success"));check(!FoundryInstallPlan.success(0,"Failure [INSTALL_FAILED]"));
++        System.out.println("PASS "+n+" exact manifest/package-manager eligibility assertions");
++    }
++}
+diff --git a/tests/modernoms/LegacyMigrationPolicyTest.java b/tests/modernoms/LegacyMigrationPolicyTest.java
+new file mode 100644
+index 00000000..c45bdb2c
+--- /dev/null
++++ b/tests/modernoms/LegacyMigrationPolicyTest.java
+@@ -0,0 +1,38 @@
++/* SPDX-License-Identifier: GPL-3.0-or-later */
++package projekt.substratum.modernoms;
++public final class LegacyMigrationPolicyTest {
++    static int n;
++    static void check(boolean b){n++;if(!b)throw new AssertionError("migration check "+n);}
++    static OmsInventory.Entry entry(int user,String target,String marker,String identity){
++        java.util.List<OmsInventory.Entry> es=OmsInventory.parse(user,0,target+"\n"+marker+" "+identity+"\n");
++        return es.isEmpty()?null:es.get(0);
++    }
++    public static void main(String[] args){
++        String p=LegacyMigrationPolicy.PREVIEW,o=LegacyMigrationPolicy.GENERATED_1026,f=LegacyMigrationPolicy.ORIGINAL_FIXTURE;
++        OmsInventory.Entry prior=entry(0,p,"[x]",o);
++        check(LegacyMigrationPolicy.exactPrior(prior,0));
++        check(!LegacyMigrationPolicy.directPriorDisableAllowed(prior,0));
++        check(!LegacyMigrationPolicy.exactPrior(prior,10));
++        check(!LegacyMigrationPolicy.exactPrior(entry(0,"com.android.systemui","[x]",o),0));
++        check(!LegacyMigrationPolicy.exactPrior(entry(0,p,"[x]",o+"foo"),0));
++        check(!LegacyMigrationPolicy.exactPrior(entry(0,p,"[x]",o+":fabricated"),0));
++        check(!LegacyMigrationPolicy.exactPrior(null,0));
++        check(!LegacyMigrationPolicy.directPriorDisableAllowed(entry(0,p,"[x]",o+":fabricated"),0));
++        check(LegacyMigrationPolicy.canOpenOldManager(LegacyMigrationPolicy.OLD_1026_APP,1026L,LegacyMigrationPolicy.OLD_1026_CERT,1,false));
++        check(!LegacyMigrationPolicy.canOpenOldManager(LegacyMigrationPolicy.OLD_1026_APP,1026L,"different",1,false));
++        check(!LegacyMigrationPolicy.canOpenOldManager(LegacyMigrationPolicy.OLD_1026_APP,1027L,LegacyMigrationPolicy.OLD_1026_CERT,1,false));
++        check(!LegacyMigrationPolicy.canOpenOldManager("org.foreign.manager",1026L,LegacyMigrationPolicy.OLD_1026_CERT,1,false));
++        check(!LegacyMigrationPolicy.canOpenOldManager(LegacyMigrationPolicy.OLD_1026_APP,1026L,LegacyMigrationPolicy.OLD_1026_CERT,2,false));
++        check(!LegacyMigrationPolicy.canOpenOldManager(LegacyMigrationPolicy.OLD_1026_APP,1026L,LegacyMigrationPolicy.OLD_1026_CERT,1,true));
++        OmsInventory.Entry fixture=entry(0,p,"[x]",f);
++        check(LegacyMigrationPolicy.exactEnabledFixture(fixture,0,true));
++        check(!LegacyMigrationPolicy.exactEnabledFixture(fixture,0,false));
++        check(!LegacyMigrationPolicy.exactEnabledFixture(fixture,10,true));
++        check(!LegacyMigrationPolicy.exactEnabledFixture(entry(0,p,"[ ]",f),0,true));
++        check(!LegacyMigrationPolicy.exactEnabledFixture(entry(0,p,"---",f),0,true));
++        check(!LegacyMigrationPolicy.exactEnabledFixture(entry(0,p,"[x]",f+":fabricated"),0,true));
++        check(!LegacyMigrationPolicy.exactEnabledFixture(entry(0,"android","[x]",f),0,true));
++        check(!LegacyMigrationPolicy.exactEnabledFixture(prior,0,true));
++        System.out.println("PASS "+n+" exact migration eligibility and verified handoff assertions");
++    }
++}
+diff --git a/tests/modernoms/check_foundry_stage11.py b/tests/modernoms/check_foundry_stage11.py
+new file mode 100644
+index 00000000..09d5ccd9
+--- /dev/null
++++ b/tests/modernoms/check_foundry_stage11.py
+@@ -0,0 +1,54 @@
++#!/usr/bin/env python3
++"""Source and packaged-input checks; these do NOT execute Android root commands."""
++import pathlib,json,hashlib,subprocess,xml.etree.ElementTree as ET,re
++root=pathlib.Path(__file__).resolve().parents[2]; b=root/'app/src/main/java/projekt/substratum'
++read=lambda p:(b/p).read_text()
++theme=read('activities/modernoms/ModernThemeActivity.java');mgr=read('activities/modernoms/ModernOmsFragment.java');settings=read('activities/modernoms/ModernSettingsFragment.java')
++compiler=read('activities/modernoms/DeviceThemeCompiler.java');actions=read('activities/modernoms/ThemeCompilerActions.java');txn=read('activities/modernoms/FoundryRootTransaction.java')
++probe=read('modernoms/OmsReadOnlyProbe.java');plan=read('modernoms/FoundryInstallPlan.java');main=read('MainActivity.java')
++manifest=(root/'qa/modernoms/FullAppManifest.xml').read_text();gradle=(root/'app/build.gradle.kts').read_text()
++catalog=read('fragments/ThemeFragment.java');adapter=read('adapters/fragments/themes/ThemeAdapter.java')
++checks={
++'five real controlled presets and passed selection':all(n in catalog for n in ['CRONCH Purple','CRONCH Blue','CRONCH Rose','CRONCH Green','CRONCH Amber']) and 'fixture_color_index' in adapter and 'fixture_color_index' in theme,
++'Material You reads only published palette': '@android:color/system_accent1' in (root/'app/src/main/res/values-v31/foundry_palette.xml').read_text() and 'Theme.Material3.DayNight.NoActionBar' in (root/'app/src/main/res/values/styles.xml').read_text(),
++'dedicated bounded header and insets':'170dp' in (root/'app/src/main/res/layout/foundry_theme_detail.xml').read_text() and 'WindowInsets.Type.systemBars()' in theme,
++'five real art vectors':all((root/'app/src/main/res/drawable'/('foundry_palette_'+n+'.xml')).exists() for n in ['purple','blue','rose','green','amber']),
++
++'original Theme and Manager circular sheets':'MaterialSheetFab<' in theme and 'showSheet()' in theme and 'MaterialSheetFab<' in mgr and 'showSheet()' in mgr,
++'original targets and selected checkbox/card':'R.layout.foundry_target_card' in theme and 'R.id.checkBox' in theme and 'R.id.optionsSpinner' in theme,
++'original direct compile, install, enable and disable actions':all(x in theme for x in ['R.id.compile_enable_selected','R.id.compile_update_selected','R.id.enable_selected','R.id.disable_selected']),
++'no manual APK installation from generated action':'FoundryRootTransaction.compileAndInstall' in actions and 'Intent.ACTION_VIEW' not in actions,
++'explicit compile/apply confirmation':'setPositiveButton(label' in actions and 'Compile & apply' in actions,
++'bounds PackageManager stream to exact generated id/user/size':'--pkg "+pkg' in plan and ' -S "+size' in plan and ' --user "+user' in plan,
++'no install bypass options':all(x not in plan for x in [' -g ',' -d ',' -t ','--force','--disable-verification']),
++'verify exact archive before streaming':'verifyArchive(c,a)' in txn and 'compiled.apkSha.equals(digest(compiled.apk))' in compiler and 'APK v2 signature verification failed' in compiler,
++'verify native target/group and resource-only APK':'FoundryManifestPolicy.verify' in compiler and 'empty(info.requestedPermissions)' in compiler and 'FLAG_HAS_CODE' in compiler,
++'private journal after actual install':'installedMatches(c,a)' in compiler and 'registry(c).edit().putString(a.id' in compiler,
++'local signer retained, no key exported':'AndroidKeyStore' in compiler and 'privateKey.getEncoded' not in compiler and 'getPrivateKey().getEncoded' not in compiler,
++'rollback prior values at higher version':'DeviceThemeCompiler.compile(c,previous.theme,previous.target,previous.values)' in txn and 'oldVersion+1' in compiler,
++'rollback only exact new generated APK':'installedMatches(c,attempted)' in txn and 'FoundryInstallPlan.uninstallNew(user,attempted.id)' in txn,
++'older fixture and stage9 preserved':'Older test overlay enabled' in theme and 'org.cronch.generated.o' in probe and 'conflict' in txn,
++'foreground root retained':'ModernOmsFragment.ensureRoot(this)' in main and 'automaticRetryBudget=1' in mgr,
++'settings summary dynamic and original sheet':'getString(R.string.app_theme_text,getString(label))' in settings and 'getString(R.string.grid_size_text,' in settings and 'R.layout.app_theme_sheet_dialog' in settings,
++'separate QA identity and new original icon':'stage11' in gradle and 'versionCode = 1029' in gradle and '@mipmap/foundry_launcher' in manifest and 'Overlay Foundry' in manifest,
++'no network permission':'android.permission.INTERNET' not in manifest,
++}
++for k,v in checks.items():assert v,k;print('PASS',k)
++for p in (root/'app/src/main/res/mipmap-anydpi-v26').glob('foundry_*.xml'):
++ t=ET.parse(p).getroot();assert t.tag=='adaptive-icon' and {c.tag for c in t}=={'foreground','background','monochrome'}
++for p in (root/'app/src/main/res/drawable').glob('foundry_launcher_*.xml'):assert ET.parse(p).getroot().tag=='vector'
++print('PASS original adaptive/vector Foundry icon (round, adaptive, fallback, monochrome)')
++lock=json.loads((root/'qa/modernoms/aapt2-package-lock.json').read_text())
++lib=root/'app/src/main/jniLibs/arm64-v8a'
++if lib.is_dir():
++ for r in lock['repacked_elf']:
++  p=lib/r['file'];assert hashlib.sha256(p.read_bytes()).hexdigest()==r['sha256'],p
++ assert len(list(lib.glob('*.so')))==len(lock['repacked_elf'])
++ print('PASS',len(lock['repacked_elf']),'exact native ELF hashes')
++else:print('Native compiler binary input not present; run pinned preparation recipe')
++fixtures=root/'app/src/main/assets/cronch_fixture'
++if fixtures.exists():
++ fixtureSrc=read('activities/modernoms/FixtureActions.java')
++ for p in fixtures.glob('*.apk'):assert hashlib.sha256(p.read_bytes()).hexdigest() in fixtureSrc
++ print('PASS private test APK pin hashes')
++else:print('No optional packaged test APKs in source-only checkout')
+diff --git a/tests/modernoms/check_startup_theme.py b/tests/modernoms/check_startup_theme.py
+new file mode 100644
+index 00000000..882592ef
+--- /dev/null
++++ b/tests/modernoms/check_startup_theme.py
+@@ -0,0 +1,50 @@
++#!/usr/bin/env python3
++"""Regression check for 1028 Android 16 BottomNavigationView inflation failure."""
++from pathlib import Path
++import xml.etree.ElementTree as ET
++root=Path(__file__).resolve().parents[2]/'app/src/main/res'
++styles=[]
++for path in root.glob('values*/*.xml'):
++    t=ET.parse(path).getroot()
++    for style in t.findall('style'):
++        if style.attrib.get('name')=='AppTheme': styles.append((path,style))
++assert len(styles)==1, f'qualified AppTheme overrides: {[(str(p), s.attrib) for p,s in styles]}'
++p,style=styles[0]
++assert p.parent.name=='values'
++assert style.attrib['parent']=='Theme.Material3.DayNight.NoActionBar'
++items={i.attrib['name']:i.text for i in style.findall('item')}
++assert items['colorPrimaryContainer']=='@color/foundry_primary_container'
++assert items['colorOnPrimaryContainer']=='@color/foundry_on_container'
++assert items['android:navigationBarDividerColor']=='@color/navigation_bar_divider'
++all_styles={s.attrib['name']:s for s in ET.parse(p).getroot().findall('style')}
++indicator=all_styles['FoundryNavigationIndicator']
++assert {i.attrib['name']:i.text for i in indicator.findall('item')}['android:color']=='@color/foundry_primary_container'
++assert {i.attrib['name']:i.text for i in indicator.findall('item')}['shapeAppearance']=='@style/FoundryNavigationIndicatorShape'
++nav=next(ET.parse(root/'layout/main_activity.xml').getroot().iter('com.google.android.material.bottomnavigation.BottomNavigationView'))
++assert nav.attrib['{http://schemas.android.com/apk/res-auto}itemActiveIndicatorStyle']=='@style/FoundryNavigationIndicator'
++for qualifier in ('values','values-night','values-v31','values-night-v31'):
++    values={c.attrib['name'] for c in ET.parse(root/qualifier/'foundry_palette.xml').getroot().findall('color')}
++    assert {'foundry_primary_container','foundry_on_container'}<=values,qualifier
++for p in root.glob('values*/*.xml'):
++    for style in ET.parse(p).getroot().findall('style'):
++        if style.attrib.get('name')=='AppTheme.InformationActivity':
++            assert style.attrib.get('parent')=='AppTheme',p
++print('PASS single Material3 AppTheme across all qualifier sets; explicit indicator color/shape, palette day/night and API31+, detail inherits AppTheme.')
++import sys,os,subprocess,re
++if len(sys.argv)==2:
++    apk=sys.argv[1]
++    aapt=Path(os.environ['ANDROID_HOME'])/'build-tools/35.0.0/aapt2'
++    table=subprocess.check_output([str(aapt),'dump','resources',apk],text=True)
++    def entry(name):
++        m=re.search(r'(?m)^    resource 0x[\da-f]+ '+re.escape(name)+r'\s*$\n(.*?)(?=^    resource |\Z)',table,re.M|re.S)
++        assert m,name
++        return m.group(1)
++    app=entry('style/AppTheme')
++    assert 'parent=style/Theme.Material3.DayNight.NoActionBar' in app,app
++    assert 'parent=style/Theme.AppCompat.' not in app,app
++    indicator=entry('style/FoundryNavigationIndicator')
++    assert '0x010101a5=@color/foundry_primary_container' in indicator,indicator
++    assert 'shapeAppearance(' in indicator and '@style/FoundryNavigationIndicatorShape' in indicator,indicator
++    nav_xml=subprocess.check_output([str(aapt),'dump','xmltree',apk,'--file','res/layout/main_activity.xml'],text=True)
++    assert 'BottomNavigationView' in nav_xml
++    print('PASS linked APK AppTheme and active indicator independently resolve concrete colors and shape.')
+diff --git a/tests/modernoms/run_foundry_1028.sh b/tests/modernoms/run_foundry_1028.sh
+new file mode 100755
+index 00000000..dbe35e8f
+--- /dev/null
++++ b/tests/modernoms/run_foundry_1028.sh
+@@ -0,0 +1,30 @@
++#!/usr/bin/env bash
++# System-side QA: actual SDK AAPT2 compiles mapped colors, but does not claim Android execution.
++set -euo pipefail
++cd "$(dirname "$0")/../.."
++: "${ANDROID_HOME:?set ANDROID_HOME}" "${JAVA_HOME:?set JAVA_HOME}"
++bt="$ANDROID_HOME/build-tools/35.0.0"
++w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
++"$JAVA_HOME/bin/javac" --release 8 -d "$w" app/src/main/java/projekt/substratum/modernoms/PublicScalarCompiler.java app/src/main/java/projekt/substratum/modernoms/GeneratedOverlayPolicy.java tests/modernoms/PublicScalarCompilerTest.java tests/modernoms/GeneratedOverlayPolicyTest.java app/src/main/java/projekt/substratum/modernoms/FoundryManifestPolicy.java app/src/main/java/projekt/substratum/modernoms/FoundryInstallPlan.java tests/modernoms/FoundryTransactionPolicy1028Test.java
++"$JAVA_HOME/bin/java" -cp "$w" projekt.substratum.modernoms.PublicScalarCompilerTest "$w/colors"
++"$JAVA_HOME/bin/java" -cp "$w" projekt.substratum.modernoms.GeneratedOverlayPolicyTest
++export QA_COLOR_PASS
++QA_COLOR_PASS=$(openssl rand -hex 32)
++"$JAVA_HOME/bin/keytool" -genkeypair -alias qa -keystore "$w/qa.p12" -storetype PKCS12 -keyalg RSA -keysize 2048 -validity 1 -dname "CN=Host color QA" -storepass:env QA_COLOR_PASS -keypass:env QA_COLOR_PASS >/dev/null 2>&1
++for d in "$w/colors"/*; do
++    color="${d##*/}"
++    printf '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.cronch.foundry1028.o94a9f9db0bc54ec4294aa2c8"><uses-sdk android:minSdkVersion="31" android:targetSdkVersion="35"/><overlay android:targetPackage="org.cronch.fixtures.colorpreview" android:targetName="CronchPublic" android:category="org.cronch.generated.public_resources" android:isStatic="false" android:resourcesMap="@xml/overlays"/><application android:hasCode="false" android:allowBackup="false"><meta-data android:name="foundry_qa" android:value="true"/></application></manifest>' >"$d/AndroidManifest.xml"
++    "$bt/aapt2" compile --dir "$d/res" -o "$d/compiled.zip"
++    "$bt/aapt2" link -I "$ANDROID_HOME/platforms/android-35/android.jar" -I "$PWD/app/src/main/assets/cronch_fixture/CRONCH-Color-Preview.apk" --manifest "$d/AndroidManifest.xml" --no-resource-removal --no-resource-deduping -o "$d/out.apk" "$d/compiled.zip"
++    "$bt/aapt2" dump xmltree "$d/out.apk" --file AndroidManifest.xml > "$d/manifest.txt"
++    "$JAVA_HOME/bin/java" -cp "$w" projekt.substratum.modernoms.FoundryTransactionPolicy1028Test "$d/manifest.txt"
++    "$bt/aapt2" dump resources "$d/out.apk" | grep -i "#ff$color"
++    "$bt/zipalign" -p -f 4 "$d/out.apk" "$d/aligned.apk"
++    "$bt/apksigner" sign --ks "$w/qa.p12" --ks-key-alias qa --ks-pass env:QA_COLOR_PASS --key-pass env:QA_COLOR_PASS --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled false --out "$d/signed.apk" "$d/aligned.apk"
++    "$bt/apksigner" verify --verbose "$d/signed.apk" | grep 'Verified using v2.*true'
++    "$bt/zipalign" -c -p 4 "$d/signed.apk"
++done
++unset QA_COLOR_PASS
++python tests/modernoms/check_foundry_stage11.py
++bash tests/modernoms/run.sh
++echo "PASS five exact mapped color APKs host linked, signed, aligned and verified. Physical phone test still pending."
