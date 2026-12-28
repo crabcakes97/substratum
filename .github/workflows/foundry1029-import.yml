@@ -1,0 +1,82 @@
+name: Overlay Foundry 1029 QA source import and verification
+on:
+  push:
+    branches: [overlay-foundry-modern-qa]
+    paths: [.github/workflows/foundry1029-import.yml]
+permissions:
+  contents: read
+concurrency:
+  group: foundry1029-exact-source-import
+  cancel-in-progress: false
+jobs:
+  exact-import:
+    if: github.repository == 'crabcakes97/substratum' && github.ref == 'refs/heads/overlay-foundry-modern-qa'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.import.outputs.sha }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+      - name: Import exactly the reviewed source-only patch on the existing QA branch
+        id: import
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=ab38ab01caf89bd8498d44c843cf5b6561e4e48d
+          git merge-base --is-ancestor "$base" HEAD
+          expected=$'.github/workflows/foundry1029-import.yml\nfoundry1029-source.patch'
+          test "$(git diff --name-only "$base" HEAD | sort)" = "$expected"
+          printf '%s  %s\n' 65d71f919d2933ae33ba013757a81f3cd15d32b62253e8c30a73b66ec7985b35 foundry1029-source.patch | sha256sum -c
+          git apply --check --index foundry1029-source.patch
+          git apply --index foundry1029-source.patch
+          git rm foundry1029-source.patch
+          verify_idx=$(mktemp)
+          trap 'rm -f "$verify_idx"' EXIT
+          cp .git/index "$verify_idx"
+          GIT_INDEX_FILE="$verify_idx" git update-index --force-remove -- .github/workflows/foundry1029-import.yml
+          test "$(GIT_INDEX_FILE="$verify_idx" git write-tree)" = 44cd42ee0fcf4439b861b6896ccc9e921c040440
+          git diff --cached --check
+          python3 tests/modernoms/check_startup_theme.py
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Overlay Foundry 1029 verified startup hotfix source'
+          git push origin HEAD:refs/heads/overlay-foundry-modern-qa
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+  verified-compile:
+    needs: exact-import
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ needs.exact-import.outputs.sha }}
+          persist-credentials: false
+      - name: Select hosted JDK 21 and Android 35 toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$JAVA_HOME_21_X64"
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          java -version
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'build-tools;34.0.0'
+          sudo apt-get update -qq
+          sudo apt-get install -y patchelf
+          patchelf --version | grep -Fx 'patchelf 0.18.0'
+      - name: Build, test, sign with disposable QA key, verify native and linked resources
+        run: bash qa/modernoms/ci-build-1029.sh
+      - name: Preserve verified QA artifact only (not a release)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Overlay-Foundry-1029-verified-QA
+          path: foundry-verified/
+          if-no-files-found: error
+          retention-days: 3
