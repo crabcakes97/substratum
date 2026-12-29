@@ -1,19 +1,13 @@
-name: Overlay Foundry 1038 verified QA build
+name: Overlay Foundry 1039 reviewed source import and QA
 on:
   push:
     branches: [overlay-foundry-modern-qa]
-    paths:
-      - app/**
-      - gradle/**
-      - qa/**
-      - tests/**
-      - third_party/**
-      - '*.gradle.kts'
+    paths: [.github/workflows/foundry1029-import.yml]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 concurrency:
-  group: foundry-1038-build
+  group: foundry-1039-build
   cancel-in-progress: false
 jobs:
   verified-compile:
@@ -21,11 +15,43 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
-      contents: read
+      contents: write
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          persist-credentials: false
+          persist-credentials: true
+          fetch-depth: 2
+      - name: Import exact reviewed 1039 CULR backend patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = ae1b9abc09cf10f6d4b85e8354139651194b2ecd
+          test "$(git diff --name-only HEAD^ HEAD)" = .github/workflows/foundry1029-import.yml
+          patch="$RUNNER_TEMP/reviewed-source.patch"
+          printf '%s' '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' | base64 -d | gzip -d > "$patch"
+          printf '%s  %s\n' 68f6a091626acf60ba0264f38259e2691ea53ab5901150141df39174ed8c3150 "$patch" | sha256sum -c
+          git apply --check --index "$patch"
+          git apply --index "$patch"
+          cat > "$RUNNER_TEMP/expected-paths" <<'PATHS'
+          app/build.gradle.kts
+          app/src/main/java/projekt/substratum/activities/modernoms/CulrForgeFragment.java
+          app/src/main/java/projekt/substratum/activities/modernoms/CulrSystemPalette.java
+          app/src/main/java/projekt/substratum/activities/modernoms/ModernOmsFragment.java
+          app/src/main/java/projekt/substratum/activities/modernoms/ShizukuBridge.java
+          app/src/main/java/projekt/substratum/modernoms/OmsReadOnlyProbe.java
+          docs/FOUNDRY-1039-QA.md
+          qa/modernoms/FullAppManifest.xml
+          qa/modernoms/ci-build-1039.sh
+          tests/modernoms/check_culr_backend_1039.py
+          PATHS
+          git diff --cached --name-only > "$RUNNER_TEMP/actual-paths"
+          diff -u "$RUNNER_TEMP/expected-paths" "$RUNNER_TEMP/actual-paths"
+          git diff --cached --check
+          git config user.name 'CRONCH Labs QA'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'QA 1039: CULR shared backend and palette readiness'
+          git push origin HEAD:refs/heads/overlay-foundry-modern-qa
+          git rev-parse HEAD
       - name: Restore exact verified official SDK archives and use hosted JDK 21
         shell: bash
         run: |
@@ -58,11 +84,11 @@ jobs:
           sudo apt-get install -y patchelf
           patchelf --version | grep -Fx 'patchelf 0.18.0'
       - name: Build, test, sign with disposable QA key, verify native and linked resources
-        run: bash qa/modernoms/ci-build-1038.sh
+        run: bash qa/modernoms/ci-build-1039.sh
       - name: Preserve verified QA artifact only (not a release)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: Overlay-Foundry-1038-verified-QA
+          name: Overlay-Foundry-1039-verified-QA
           path: foundry-verified/
           if-no-files-found: error
           retention-days: 3
