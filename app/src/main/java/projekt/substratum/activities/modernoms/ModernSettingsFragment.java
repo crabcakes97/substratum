@@ -221,7 +221,7 @@ public class ModernSettingsFragment extends PreferenceFragmentCompat {
     }
     private void showNotes(){
         new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext()).setTitle("What's new • QA "+projekt.substratum.BuildConfig.VERSION_CODE)
-            .setMessage("• Six-destination Foundry navigation and CULR FORGE system palette workspace.\n• System seed/style through the Android palette preference only when compatible, with original-setting restore.\n• Blueprint library for scoped inventory backups.\n• App-local appearance and signed preview remain independent.\n\nSystem resource policy still applies. Device-test evidence is in the study; QA changes require physical verification.")
+            .setMessage("• Six-destination Foundry navigation and CULR FORGE system palette workspace with distinct native readback.\n• System seed/style through the Android palette preference only when compatible, with original-setting restore.\n• Blueprint library for scoped inventory backups.\n• App-local appearance and signed preview remain independent.\n\nSystem resource policy still applies. Device-test evidence is in the study; QA changes require physical verification.")
             .setNeutralButton("Read study",(d,w)->openLink("https://github.com/crabcakes97/substratum/blob/overlay-foundry-modern-qa/docs/CRONCH-OMS-Signature-Lab.md"))
             .setPositiveButton(android.R.string.ok,null).show();
     }

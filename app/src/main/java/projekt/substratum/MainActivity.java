@@ -424,6 +424,7 @@ public class MainActivity extends AppCompatActivity implements
             .putBoolean("oms_state",projekt.substratum.activities.modernoms.ModernOmsFragment.hasVerifiedOms()).apply();
         foundryNavigation=findViewById(R.id.foundry_navigation);
         bottomBar.setVisibility(View.GONE);foundryNavigation.setVisibility(View.VISIBLE);
+        ((android.view.ViewGroup)bottomBar.getParent()).removeView(bottomBar);
         foundryNavigation.setListener(this::openModernTab);
         paintModernChrome();
         int selected=state==null?R.id.tab_themes:state.getInt(SELECTED_TAB_ITEM,R.id.tab_themes);
@@ -450,6 +451,7 @@ public class MainActivity extends AppCompatActivity implements
         View frame=findViewById(R.id.drawer_container);if(frame!=null)frame.setBackgroundColor(surface);
     }
     private int localColor(int id){return projekt.substratum.activities.modernoms.FoundryLocalAppearance.color(this,id);}
+    public void refreshModernChrome(){if(toolbar!=null&&!isFinishing()&&!isDestroyed())paintModernChrome();}
     public void applyModernAppearance(){
         if(toolbar==null||bottomBar==null||isFinishing()||isDestroyed())return;
         paintModernChrome();

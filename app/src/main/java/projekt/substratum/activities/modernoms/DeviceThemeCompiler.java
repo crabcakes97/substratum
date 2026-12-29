@@ -55,9 +55,12 @@ public final class DeviceThemeCompiler {
     static LegacyThemeVariants.Assets themeAssets(Context c,String theme)throws Exception {
         require(pkg(theme),"Invalid theme package");
         android.content.res.AssetManager assets=c.getPackageManager().getResourcesForApplication(theme).getAssets();
+        android.content.pm.ApplicationInfo info=c.getPackageManager().getApplicationInfo(theme,android.content.pm.PackageManager.GET_META_DATA);
+        final boolean locked=info.metaData!=null&&info.metaData.containsKey("Substratum_Encryption");
         return new LegacyThemeVariants.Assets(){
+            @Override public boolean encrypted(){return locked;}
             @Override public String[] list(String path)throws IOException{return assets.list(path);}
-            @Override public String read(String path)throws IOException{return DeviceThemeCompiler.read(assets.open(path));}
+            @Override public String read(String path)throws IOException{if(locked||path.endsWith(".enc"))throw new IOException(LegacyThemeVariants.LOCKED);return DeviceThemeCompiler.read(assets.open(path));}
         };
     }
     static String targetLimitation(Context c,String target){

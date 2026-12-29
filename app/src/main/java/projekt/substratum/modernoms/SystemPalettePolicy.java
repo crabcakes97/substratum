@@ -115,6 +115,11 @@ public final class SystemPalettePolicy {
         if(user!=0||command==null)throw new IllegalArgumentException("Only the verified primary user is supported");
         if(command.equals("culr current 0"))return new String[]{"/system/bin/am","get-current-user"};
         if(command.equals("culr users 0"))return new String[]{"/system/bin/pm","list","users"};
+        if(command.matches("culr lookup 0 [0-4]")){
+            String[] families={"system_accent1","system_accent2","system_accent3","system_neutral1","system_neutral2"};
+            int which=command.charAt(command.length()-1)-'0';
+            return new String[]{"/system/bin/cmd","overlay","lookup","--user","0","android","android:color/"+families[which]+"_500"};
+        }
         if(command.equals("culr get 0"))return new String[]{"/system/bin/settings","--user","0","get","secure",SETTING};
         String[] parts=command.split(" ",-1);
         if(parts.length==5&&"culr".equals(parts[0])&&"put".equals(parts[1])&&"0".equals(parts[2])){
@@ -125,5 +130,10 @@ public final class SystemPalettePolicy {
         throw new IllegalArgumentException("Not a CULR palette command");
     }
     public static String expected(String command){String[] p=command.split(" ",-1);return p.length==5&&"put".equals(p[1])?decode(p[3]):null;}
+    public static String observedColor(String output){
+        if(output==null)return null;
+        String value=output.trim();
+        return value.matches("#[0-9A-Fa-f]{8}")?value.toUpperCase(Locale.ROOT):null;
+    }
     public static String outputValue(String raw){if(raw==null)return null;return raw.endsWith("\n")?raw.substring(0,raw.length()-1):raw;}
 }

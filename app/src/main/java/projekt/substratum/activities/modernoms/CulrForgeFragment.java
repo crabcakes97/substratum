@@ -16,7 +16,7 @@ import projekt.substratum.modernoms.*;
 public final class CulrForgeFragment extends Fragment {
     private static final String[] STYLES={"TONAL_SPOT","VIBRANT","EXPRESSIVE","SPRITZ","RAINBOW","FRUIT_SALAD","MONOCHROMATIC"};
     private static final java.util.concurrent.ExecutorService WORK=java.util.concurrent.Executors.newSingleThreadExecutor();
-    private TextView status;
+    private TextView status,draftColor,localStatus;
     private LinearLayout swatches;
     private EditText seed;
     private Spinner style;
@@ -44,13 +44,21 @@ public final class CulrForgeFragment extends Fragment {
         palette=new CulrSystemPalette(requireContext());verified=null;busy=false;
         ScrollView scroll=new ScrollView(requireContext());scroll.setFillViewport(true);scroll.setBackgroundColor(FoundryLocalAppearance.color(requireContext(),R.color.foundry_surface));
         LinearLayout body=new LinearLayout(requireContext());body.setOrientation(LinearLayout.VERTICAL);body.setPadding(dp(16),dp(16),dp(16),dp(16));scroll.addView(body);
-        LinearLayout nativePanel=section(body,"System palette","Android generates Material You colors from a seed and supported style. This experimental direct path uses Android's color preference; no overlay-policy edits. Some OEMs do not expose the AOSP path.");
+        LinearLayout nativePanel=section(body,"CULR FORGE · System palette","Material You customization, built into Overlay Foundry. Android generates Material You colors from a seed and supported style. This experimental direct path uses Android's color preference; no overlay-policy edits. Some OEMs do not expose the AOSP path.");
         status=text("Inspect system compatibility before applying.",14);status.setPadding(0,dp(12),0,dp(8));nativePanel.addView(status);
+        nativePanel.addView(text("Observed Android tones (app resources) • refresh reads, Apply changes",12));
         swatches=new LinearLayout(requireContext());swatches.setOrientation(LinearLayout.VERTICAL);nativePanel.addView(swatches);
         seed=new EditText(requireContext());seed.setSingleLine(true);seed.setHint("System seed #RRGGBB");seed.setContentDescription("System color seed");
         seed.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);seed.setTextColor(FoundryLocalAppearance.color(requireContext(),R.color.foundry_on_surface));
         Integer actual=CulrSystemPalette.color(requireContext(),0,500);String fallback=actual==null?"#7148A4":CronchTonalPalette.hex(actual);
         String draft=requireContext().getSharedPreferences("culr_system_draft",0).getString("seed",fallback);seed.setText(state==null?draft:state.getString("culr_seed",draft));nativePanel.addView(seed);
+        draftColor=text("Draft seed • not applied",14);draftColor.setPadding(dp(8),dp(10),dp(8),dp(10));nativePanel.addView(draftColor);
+        seed.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+            public void onTextChanged(CharSequence s,int start,int before,int count){paintDraft();}
+            public void afterTextChanged(android.text.Editable e){try{String hex=CronchTonalPalette.hex(CronchTonalPalette.parse(e.toString()));requireContext().getSharedPreferences("culr_system_draft",0).edit().putString("seed",hex).apply();}catch(Exception ignored){}}
+        });
+        paintDraft();
         LinearLayout choices=new LinearLayout(requireContext());nativePanel.addView(choices);
         for(String hex:new String[]{"#FF77B7","#7148A4","#4C9DFF","#42C878","#FFC04C"}){
             MaterialButton chip=new MaterialButton(requireContext());chip.setMinWidth(0);chip.setMinimumWidth(0);chip.setText(" ");chip.setContentDescription("Choose system seed "+hex);
@@ -60,19 +68,42 @@ public final class CulrForgeFragment extends Fragment {
         int count=Build.VERSION.SDK_INT==31?1:Build.VERSION.SDK_INT<34?6:7;
         String[] options=java.util.Arrays.copyOf(STYLES,count);style=new Spinner(requireContext());style.setContentDescription("Android palette style");
         ArrayAdapter<String> adapter=new ArrayAdapter<>(requireContext(),android.R.layout.simple_spinner_item,options);adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);style.setAdapter(adapter);
-        if(state!=null)style.setSelection(Math.max(0,Math.min(count-1,state.getInt("culr_style",0))));nativePanel.addView(style);
+        int remembered=requireContext().getSharedPreferences("culr_system_draft",0).getInt("style",0);
+        style.setSelection(Math.max(0,Math.min(count-1,state==null?remembered:state.getInt("culr_style",remembered))));nativePanel.addView(style);
+        style.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+            public void onItemSelected(AdapterView<?> parent,View v,int position,long id){if(isAdded())requireContext().getSharedPreferences("culr_system_draft",0).edit().putInt("style",position).apply();}
+            public void onNothingSelected(AdapterView<?> parent){}
+        });
         inspect=button(nativePanel,"Inspect / refresh system palette",this::refresh);
         apply=button(nativePanel,"Apply Android Material You",this::confirmApply);
         restore=button(nativePanel,"Restore original system palette",this::confirmRestore);
-        button(nativePanel,"Connect Shizuku",()->ShizukuBridge.request(requireContext()));
+        button(nativePanel,"Connect Shizuku",()->{
+            ShizukuBridge.request(requireContext());status.setText("Waiting for Shizuku permission/service…");
+            final Handler handler=new Handler(Looper.getMainLooper());
+            handler.postDelayed(new Runnable(){int tries=0;public void run(){
+                if(!isAdded()||status==null)return;
+                if(ShizukuBridge.connected()){refresh();return;}
+                if(++tries<12)handler.postDelayed(this,1000);else status.setText(ShizukuBridge.status()+" • inspect again after connecting");
+            }},1000);
+        });
         button(nativePanel,"Open Android wallpaper settings",()->{
             try{startActivity(Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER),"Open Android wallpaper settings"));}catch(ActivityNotFoundException e){Toast.makeText(requireContext(),"No wallpaper chooser available",Toast.LENGTH_LONG).show();}
         });
         LinearLayout localPanel=section(body,"Foundry appearance","Edit all app-local tones and surfaces, or use the signed Color Preview fixture. System and Foundry appearance have independent state.");
-        button(localPanel,"Open app-local palette editor",()->FoundryPaletteEditor.show(requireActivity()));
+        localStatus=text(FoundryLocalAppearance.status(requireContext()),14);localPanel.addView(localStatus);
+        button(localPanel,"Follow system Material You in Foundry",()->{
+            requireContext().getSharedPreferences("cronch_local_palette",0).edit().putBoolean("use_local_appearance",false).apply();
+            ((projekt.substratum.MainActivity)requireActivity()).applyModernAppearance();
+        });
+        button(localPanel,"Customize Foundry only",()->FoundryPaletteEditor.show(requireActivity()));
         paintColors();updateButtons();return scroll;
     }
     @Override public void onSaveInstanceState(@NonNull Bundle out){super.onSaveInstanceState(out);if(seed!=null){out.putString("culr_seed",seed.getText().toString());out.putInt("culr_style",style.getSelectedItemPosition());}}
+    private void paintDraft(){
+        if(seed==null||draftColor==null)return;
+        try{int color=CronchTonalPalette.parse(seed.getText().toString());draftColor.setText("Draft "+CronchTonalPalette.hex(color)+" • press Apply to change");draftColor.setBackgroundColor(color);draftColor.setTextColor(CronchTonalPalette.contrastInk(color));}
+        catch(Exception e){draftColor.setText("Enter a valid seed #RRGGBB");draftColor.setBackgroundColor(android.graphics.Color.TRANSPARENT);draftColor.setTextColor(FoundryLocalAppearance.color(requireContext(),R.color.foundry_on_surface));}
+    }
     private void paintColors(){
         if(swatches==null)return;swatches.removeAllViews();
         for(int g=0;g<CulrSystemPalette.FAMILIES.length;g++){
@@ -117,8 +148,8 @@ public final class CulrForgeFragment extends Fragment {
             String outcome=null;SystemPaletteTransaction.Snapshot snapshot;
             try{outcome=operation.get();snapshot=outcome==null?context.inspect():context.latest();}catch(Exception x){snapshot=new SystemPaletteTransaction.Snapshot(null,null,"unknown","Palette operation unavailable");}
             final String result=outcome;final SystemPaletteTransaction.Snapshot post=snapshot;
-            main.post(()->{if(!isAdded()||status==null||token!=generation)return;busy=false;verified=post;status.setText((result==null?"":result+"\n")+context.status(post)+"\nBackend: "+post.backend);paintColors();updateButtons();});
+            main.post(()->{if(!isAdded()||status==null||token!=generation)return;busy=false;verified=post;status.setText((result==null?"":result+"\n")+context.status(post)+"\nBackend: "+post.backend+(post.palette==null?"":"\nFramework 500-tone readback: "+post.palette));paintColors();updateButtons();if(localStatus!=null)localStatus.setText(FoundryLocalAppearance.status(requireContext()));((projekt.substratum.MainActivity)requireActivity()).refreshModernChrome();});
         });
     }
-    @Override public void onDestroyView(){generation++;status=null;swatches=null;apply=null;inspect=null;restore=null;seed=null;style=null;super.onDestroyView();}
+    @Override public void onDestroyView(){generation++;status=null;draftColor=null;localStatus=null;swatches=null;apply=null;inspect=null;restore=null;seed=null;style=null;super.onDestroyView();}
 }

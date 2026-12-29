@@ -26,8 +26,20 @@ final class CulrSystemPalette {
             public boolean compareAndWrite(String before,String desired){
                 if(!SystemPalettePolicy.transition(before,desired,Build.VERSION.SDK_INT))return false;
                 OmsReadOnlyProbe.Result r=OmsReadOnlyProbe.paletteCommand("culr put 0 "+SystemPalettePolicy.encode(before)+" "+SystemPalettePolicy.encode(desired),0);
-                if(r.code==0){try{Thread.sleep(1250);}catch(InterruptedException e){Thread.currentThread().interrupt();}}
                 return r.code==0;
+            }
+            @Override public SystemPaletteTransaction.Snapshot await(String expected,String previous){
+                long deadline=android.os.SystemClock.elapsedRealtime()+10000;
+                String previousSample=null;
+                for(int attempt=0;attempt<10&&android.os.SystemClock.elapsedRealtime()<deadline;attempt++){
+                    OmsReadOnlyProbe.Result setting=OmsReadOnlyProbe.paletteCommand("culr get 0",0);
+                    if(setting.code!=0||!expected.equals(SystemPalettePolicy.outputValue(setting.out)))break;
+                    String sample=systemFingerprint();
+                    if(sample!=null&&!sample.equals(previous)&&sample.equals(previousSample))break;
+                    previousSample=sample;
+                    try{Thread.sleep(600);}catch(InterruptedException interrupted){Thread.currentThread().interrupt();break;}
+                }
+                return last=inspectNative();
             }
         },new SystemPaletteTransaction.Journal(){
             public SystemPaletteTransaction.Record get(){
@@ -42,6 +54,15 @@ final class CulrSystemPalette {
         try{int id=c.getResources().getIdentifier(FAMILIES[group]+"_"+tone,"color","android");return id==0?null:c.getResources().getColor(id,null);}
         catch(Exception e){return null;}
     }
+    private String systemFingerprint(){
+        StringBuilder result=new StringBuilder();
+        for(int group=0;group<FAMILIES.length;group++){
+            OmsReadOnlyProbe.Result sample=OmsReadOnlyProbe.paletteCommand("culr lookup 0 "+group,0);
+            String color=sample.code==0?SystemPalettePolicy.observedColor(sample.out):null;
+            if(color==null)return null;result.append(color);
+        }
+        return result.toString();
+    }
     private String fingerprint(){
         StringBuilder b=new StringBuilder();
         for(int group=0;group<FAMILIES.length;group++)for(int tone:TONES){
@@ -53,7 +74,6 @@ final class CulrSystemPalette {
     private SystemPaletteTransaction.Snapshot unavailable(String why){return new SystemPaletteTransaction.Snapshot(null,null,OmsReadOnlyProbe.backend(),why);}
     private SystemPaletteTransaction.Snapshot inspectNative(){
         if(Process.myUid()/100000!=0)return unavailable("Only primary Android user 0 is supported");
-        if(!ModernOmsFragment.hasVerifiedBackend())return unavailable("Connect a verified Root or Shizuku backend first");
         if(Build.VERSION.SDK_INT<31||Build.VERSION.SDK_INT>37)return unavailable("Android version outside QA matrix");
         OmsReadOnlyProbe.Result user=OmsReadOnlyProbe.paletteCommand("culr current 0",0);
         if(user.code!=0||!"0".equals(user.out.trim()))return unavailable("Current Android user not verified as 0");
@@ -66,7 +86,7 @@ final class CulrSystemPalette {
         OmsReadOnlyProbe.Result setting=OmsReadOnlyProbe.paletteCommand("culr get 0",0);
         if(setting.code!=0)return unavailable("Android color preference not readable through this transport");
         String raw=SystemPalettePolicy.outputValue(setting.out),why=SystemPalettePolicy.unsupported(raw,Build.VERSION.SDK_INT);
-        String colors=fingerprint();
+        String colors=systemFingerprint();
         if(why!=null)return unavailable(why);
         // AOSP ThemeOverlayApplier can also reconcile font, icon and shape
         // categories. Refuse an inconsistent unrelated overlay rather than
@@ -86,7 +106,7 @@ final class CulrSystemPalette {
         }
         if(!SystemPalettePolicy.declaredCategoriesPresent(raw,activeCategories))
             return unavailable("Existing non-color theme preference and active overlays differ");
-        if(colors==null)return unavailable("Android tonal resources unavailable");
+        if(colors==null)return unavailable("Independent Android tonal resource lookup unavailable on this ROM");
         return new SystemPaletteTransaction.Snapshot(raw,colors,OmsReadOnlyProbe.backend(),null);
     }
     SystemPaletteTransaction.Snapshot inspect(){synchronized(TRANSACTION_LOCK){try(OmsReadOnlyProbe.Session ignored=OmsReadOnlyProbe.pin()){return engine.backend.inspect();}}}

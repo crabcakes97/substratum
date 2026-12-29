@@ -14,6 +14,18 @@ public final class LegacyThemeVariants {
     public interface Assets {
         String[] list(String path) throws IOException;
         String read(String path) throws IOException;
+        default boolean encrypted(){return false;}
+    }
+    public static final int MAX_TARGETS=512;
+    public static final String LOCKED="Encrypted theme • read-only catalog";
+    public static boolean pseudoTarget(String target){
+        return Arrays.asList("com.android.systemui.headers","com.android.systemui.navbars","com.android.systemui.statusbars","com.android.systemui.tiles").contains(target);
+    }
+    public static List<String> catalog(String[] listed)throws IOException{
+        need(listed!=null&&listed.length<=MAX_TARGETS,"Theme target catalog exceeds 512-entry bound");
+        SortedSet<String> out=new TreeSet<>();
+        for(String name:listed)need((validPackage(name)||"android".equals(name))&&out.add(name),"Invalid/duplicate target name");
+        return Collections.unmodifiableList(new ArrayList<>(out));
     }
     public static final String BASE="type3";
     public static final String[] DIMENSIONS={"type1a","type1b","type1c","type2","type4"};
@@ -82,6 +94,7 @@ public final class LegacyThemeVariants {
     }
     private static String label(Assets a,String path,String fallback) {
         try{
+            if(a.encrypted()||path.endsWith(".enc"))return fallback;
             String text=a.read(path);
             if(text==null||text.length()>4096)return fallback;
             String v=text.split("\\R",2)[0].trim();
@@ -90,8 +103,18 @@ public final class LegacyThemeVariants {
             return v;
         }catch(Exception ignored){return fallback;}
     }
+    private static boolean encryptedDescendant(Assets a,String path,int depth,int[] remaining)throws IOException{
+        need(depth<=8,"Encrypted filename scan depth exceeded");
+        for(String n:names(a,path,1024)){
+            need(--remaining[0]>=0,"Encrypted filename scan bound exceeded");
+            if(n.endsWith(".enc"))return true;
+            if(encryptedDescendant(a,path+"/"+n,depth+1,remaining))return true;
+        }
+        return false;
+    }
     private static String rootLimitation(Assets a,String path) {
         try {
+            if(a.encrypted()||encryptedDescendant(a,path,0,new int[]{4096}))return LOCKED;
             SortedSet<String> dirs=names(a,path,100);
             // An empty selected directory is not a supported resource root.
             if(dirs.isEmpty()||!dirs.equals(Collections.singleton("values")))return "Unsupported resources";
@@ -102,7 +125,7 @@ public final class LegacyThemeVariants {
         }catch(Exception ex){return "Unavailable resources";}
     }
     private static Dimension variants(Assets a,String root,String id,SortedSet<String> entries,String fallback) {
-        List<Option> out=new ArrayList<>();out.add(new Option("","Theme default",""));
+        List<Option> out=new ArrayList<>();out.add(new Option("","Theme default",a.encrypted()?LOCKED:""));
         String prefix=id+"_";
         boolean file=id.startsWith("type1");
         for(String n:entries){
@@ -111,10 +134,11 @@ public final class LegacyThemeVariants {
             // Encrypted names can be displayed, but never compiled.
             String display=n.substring(prefix.length());
             String limitation="";
-            if(display.endsWith(".enc"))limitation="Encrypted; unsupported";
+            if(a.encrypted()||display.endsWith(".enc"))limitation=LOCKED;
             else if("type4".equals(id))limitation="APK assets; unsupported";
             else if(file&&!xmlName(n))limitation="Unsupported values file";
             else if(!file)limitation=rootLimitation(a,root+"/"+n);
+            if(display.endsWith(".enc"))display=display.substring(0,display.length()-4);
             if(display.endsWith(".xml"))display=display.substring(0,display.length()-4);
             out.add(new Option(n,display.replace('_',' '),limitation));
         }
@@ -126,7 +150,7 @@ public final class LegacyThemeVariants {
         // compiler resolves the exact corresponding directory of each selected target.
         Dimension declared=variants(a,root,BASE,names(a,root,160),"Theme base / Android version");
         List<Option> options=new ArrayList<>();
-        for(Option option:declared.options)options.add(new Option(option.id,option.label,option.id.endsWith(".enc")?option.limitation:""));
+        for(Option option:declared.options)options.add(new Option(option.id,option.label,option.limitation.equals(LOCKED)?LOCKED:""));
         return new Dimension(BASE,declared.label,options);
     }
     public static List<Dimension> targetOptions(Assets a,String target) throws IOException {
@@ -154,13 +178,18 @@ public final class LegacyThemeVariants {
         String base=s.get(BASE);
         if(base.isEmpty())return root+"/res";
         validateChoice(baseOptions(a),base);
-        need(names(a,root,160).contains(base),"Chosen base is not supplied for this target");
-        return root+"/"+base;
+        SortedSet<String> entries=names(a,root,160);
+        if(entries.contains(base))return root+"/"+base;
+        // Common-only rows have no named base tree; never substitute when any
+        // named base exists, and never invent a default root.
+        if(entries.contains("type3-common")&&entries.stream().noneMatch(n->n.startsWith("type3_")))return root+"/type3-common";
+        throw new IOException("Chosen base is not supplied for this target");
     }
     /** Structural compatibility only. Final literals and target policy still checked at compilation. */
     public static String limitation(Assets a,String target,Selection s) {
         try {
-            need(validPackage(target),"System or invalid target");
+            need(validPackage(target)&&!pseudoTarget(target),"System or logical-only target");
+            need(!a.encrypted(),LOCKED);
             String root="overlays/"+target;
             String path=selectedRoot(a,root,s);
             List<Dimension> dims=targetOptions(a,target);
@@ -205,8 +234,9 @@ public final class LegacyThemeVariants {
         Map<String,String> files=new TreeMap<>();Budget budget=new Budget();
         // Upstream uses default res OR the exact selected type3 directory. In
         // the latter case common comes first and selected files replace common.
-        if(!s.get(BASE).isEmpty()&&names(a,root,160).contains("type3-common"))readFiles(a,root+"/type3-common",files,budget);
-        readFiles(a,selectedRoot(a,root,s),files,budget);
+        String chosenRoot=selectedRoot(a,root,s);
+        if(!s.get(BASE).isEmpty()&&!chosenRoot.endsWith("/type3-common")&&names(a,root,160).contains("type3-common"))readFiles(a,root+"/type3-common",files,budget);
+        readFiles(a,chosenRoot,files,budget);
         for(String id:new String[]{"type1a","type1b","type1c"}){
             String selected=s.get(id);
             if(!selected.isEmpty())files.put(id+".xml",budget.read(a,root+"/"+selected));

@@ -88,9 +88,9 @@ public final class OmsReadOnlyProbe {
     public static Result paletteCommand(String request,int user){
         try(Session ignored=pin()){
             String[] argv=SystemPalettePolicy.command(request,user);
-            Result identity=run(30,"su","-c","/system/bin/id -u");
+            Result identity=run(request.startsWith("culr lookup ")?3:30,"su","-c","/system/bin/id -u");
             if(!uidAccepted(identity.code,identity.out))return new Result(-1,"","Palette transport UID not verified");
-            Result bridged=transportCommand(request,null,15);if(bridged!=null)return bridged;
+            Result bridged=transportCommand(request,null,request.startsWith("culr lookup ")?3:15);if(bridged!=null)return bridged;
             String before=SystemPalettePolicy.expected(request);
             if(before!=null){
                 Result current=run(15,"su","-c","/system/bin/am get-current-user");
@@ -101,7 +101,7 @@ public final class OmsReadOnlyProbe {
             }
             StringBuilder command=new StringBuilder();
             for(String arg:argv){if(command.length()>0)command.append(' ');command.append("'").append(arg).append("'");}
-            return run(15,"su","-c",command.toString());
+            return run(request.startsWith("culr lookup ")?3:15,"su","-c",command.toString());
         }catch(Exception failure){return new Result(-1,"","Palette command unavailable");}
     }
     public static Result paletteInventory(int user){

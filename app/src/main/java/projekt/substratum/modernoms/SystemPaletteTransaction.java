@@ -17,6 +17,7 @@ public final class SystemPaletteTransaction {
     public interface Backend {
         Snapshot inspect();
         boolean compareAndWrite(String before,String desired);
+        default Snapshot await(String expected,String previousPalette){return inspect();}
     }
     public interface Journal {
         Record get();
@@ -37,7 +38,7 @@ public final class SystemPaletteTransaction {
         if(Objects.equals(SystemPalettePolicy.parse(fresh.value),SystemPalettePolicy.parse(desired)))return "That system preset is already selected";
         if(!journal.save(new Record(fresh.value,desired,fresh.palette)))return "Cannot save original palette; nothing changed";
         boolean accepted=backend.compareAndWrite(fresh.value,desired);
-        Snapshot after=backend.inspect();
+        Snapshot after=backend.await(desired,fresh.palette);
         if(Objects.equals(after.value,desired)){
             if(accepted&&after.ready()&&!Objects.equals(after.palette,fresh.palette))return "Verified system setting and changed Android color resources • restore available";
             return "System setting read back; color change not yet verified. Refresh or restore.";
@@ -62,10 +63,11 @@ public final class SystemPaletteTransaction {
         if(Objects.equals(record.original,fresh.value))return journal.clear()?(Objects.equals(fresh.palette,record.originalPalette)?"Original setting and colors verified":"Original setting verified; colors may be different because wallpaper changed"):"Original setting present; journal clear failed";
         if(!Objects.equals(record.applied,fresh.value))return "System setting has changed outside CULR; restore refused, original retained";
         boolean accepted=backend.compareAndWrite(record.applied,record.original);
-        Snapshot after=backend.inspect();
+        Snapshot after=backend.await(record.original,fresh.palette);
         if(Objects.equals(after.value,record.original)&&after.ready()){
+            if(!accepted||!Objects.equals(after.palette,record.originalPalette))return "Original setting verified; color readback pending, restore record retained";
             if(!journal.clear())return "Original system setting verified; journal clear failed";
-            return accepted&&Objects.equals(after.palette,record.originalPalette)?"Original setting and Android colors verified":"Original setting verified; color readback may differ or still be updating";
+            return "Original setting and Android colors verified";
         }
         return "Restore not verified; recovery record retained, no second write";
     }

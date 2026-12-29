@@ -44,6 +44,8 @@ public final class FoundryBatchHostTest {
     private final List<String> eligibleTargets=Arrays.asList("a","b","c");
     private final LinkedHashSet<String> selectedTargets=new LinkedHashSet<>();
     private String selected;
+    private final Set<String> blocked=new HashSet<>();
+    private boolean compatibleSelection(String target){return eligibleTargets.contains(target)&&!blocked.contains(target);}
     private void selectionChanged(){}
     private static void check(boolean pass,String label){if(!pass)throw new AssertionError(label);}
 ''' + '\n'.join(methods+batch_code) + '''
@@ -64,6 +66,9 @@ public final class FoundryBatchHostTest {
         ui.select("c",true);ui.select("c",false);
         check(ui.selectedSnapshot().isEmpty()&&ui.selected==null,"last uncheck leaves no selection");
 
+        ui.blocked.add("b");ui.toggleSelectAll();
+        check(ui.selectedSnapshot().equals(Arrays.asList("a","c")),"skip incompatible variant in bulk");
+        ui.blocked.add("a");check(ui.selectedSnapshot().equals(Collections.singletonList("c")),"snapshot excludes stale unavailable variant");
         List<String> operated=new ArrayList<>();
         BatchOutcome report=runSelected(snapshot,target->{
             operated.add(target);
@@ -75,7 +80,7 @@ public final class FoundryBatchHostTest {
         check(report.report.contains("a\\nOK: verified a")&&report.report.contains("b\\nSTOPPED: IOException: rollback verified")&&report.report.contains("c\\nOK: verified c"),"independent exact result text");
         BatchOutcome empty=runSelected(Collections.emptyList(),target->{throw new AssertionError("empty batch executed");});
         check(empty.total==0&&empty.ok==0&&empty.report.isEmpty(),"empty batch no action");
-        System.out.println("PASS 11 selected-target and batch result host assertions");
+        System.out.println("PASS 13 selected-target and batch result host assertions");
     }
 }
 '''

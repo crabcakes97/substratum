@@ -20,7 +20,7 @@ public final class FoundryNavigation extends LinearLayout {
     private final LinearLayout[] cells=new LinearLayout[6];
     private int current=R.id.tab_themes, columns=0;
     private java.util.function.IntConsumer listener;
-    public FoundryNavigation(Context context,AttributeSet attrs){super(context,attrs);setOrientation(VERTICAL);setSaveEnabled(false);}
+    public FoundryNavigation(Context context,AttributeSet attrs){super(context,attrs);setOrientation(VERTICAL);setSaveEnabled(false);buildCells();layoutCells(6);}
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     public void setListener(java.util.function.IntConsumer value){listener=value;}
     public int selected(){return current;}
@@ -33,25 +33,32 @@ public final class FoundryNavigation extends LinearLayout {
     @Override protected void onMeasure(int widthSpec,int heightSpec){
         int width=View.MeasureSpec.getSize(widthSpec);
         int desired=projekt.substratum.modernoms.FoundryNavigationPlan.columns(width,getResources().getDisplayMetrics().density,getResources().getConfiguration().fontScale);
-        if(columns!=desired){columns=desired;rebuild();}
+        if(columns!=desired)layoutCells(desired);
         super.onMeasure(widthSpec,heightSpec);
     }
-    private void rebuild(){
-        removeAllViews();
-        LinearLayout row=null;
+    private void layoutCells(int count){
+        columns=count;
+        for(LinearLayout cell:cells)if(cell.getParent() instanceof android.view.ViewGroup)((android.view.ViewGroup)cell.getParent()).removeView(cell);
+        removeAllViews();LinearLayout row=null;
         for(int i=0;i<ids.length;i++){
             if(i%columns==0){row=new LinearLayout(getContext());row.setOrientation(HORIZONTAL);addView(row,new LayoutParams(-1,-2));}
+            titles[i].setTextSize(columns==6?10:12);
+            row.addView(cells[i],new LayoutParams(0,-2,1f));
+        }
+    }
+    private void buildCells(){
+        for(int i=0;i<ids.length;i++){
             final int key=ids[i];
-            LinearLayout cell=new LinearLayout(getContext());cell.setOrientation(VERTICAL);cell.setGravity(Gravity.CENTER);cell.setMinimumHeight(dp(64));cell.setPadding(dp(1),dp(5),dp(1),dp(5));
+            LinearLayout cell=new LinearLayout(getContext());cell.setId(key);cell.setOrientation(VERTICAL);cell.setGravity(Gravity.CENTER);cell.setMinimumHeight(dp(64));cell.setPadding(dp(1),dp(5),dp(1),dp(5));
             cell.setFocusable(true);cell.setClickable(true);cell.setContentDescription(labels[i]);
             android.util.TypedValue attr=new android.util.TypedValue();getContext().getTheme().resolveAttribute(android.R.attr.selectableItemBackground,attr,true);
             if(attr.resourceId!=0)cell.setBackgroundResource(attr.resourceId);
             cell.setAccessibilityDelegate(new View.AccessibilityDelegate(){@Override public void onInitializeAccessibilityNodeInfo(View v,AccessibilityNodeInfo info){super.onInitializeAccessibilityNodeInfo(v,info);info.setClassName("android.widget.RadioButton");info.setCheckable(true);info.setChecked(current==key);}});
             ImageView image=new ImageView(getContext());image.setImageResource(icons[i]);image.setScaleType(ImageView.ScaleType.CENTER_INSIDE);image.setPadding(dp(12),dp(4),dp(12),dp(4));image.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
             cell.addView(image,new LayoutParams(dp(52),dp(32)));
-            TextView label=new TextView(getContext());label.setGravity(Gravity.CENTER);label.setText(labels[i]);label.setTextSize(columns==6?10:12);label.setMaxLines(2);label.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            TextView label=new TextView(getContext());label.setGravity(Gravity.CENTER);label.setText(labels[i]);label.setTextSize(10);label.setMaxLines(2);label.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
             cell.addView(label,new LayoutParams(-1,-2));
-            cell.setOnClickListener(v->select(key,true));row.addView(cell,new LayoutParams(0,-2,1f));
+            cell.setOnClickListener(v->select(key,true));
             cells[i]=cell;pictures[i]=image;titles[i]=label;
         }
         paint();
