@@ -14,7 +14,7 @@
       <package android:name="org.cronch.fixtures.purpletheme.overlay"/><intent><action android:name="projekt.substratum.THEME"/></intent>
       <intent><action android:name="android.intent.action.VIEW"/><data android:mimeType="application/vnd.android.package-archive"/></intent></queries>
     <uses-permission-sdk-23 tools:node="removeAll"/>
-    <application android:name="projekt.substratum.Substratum" tools:replace="android:allowBackup" android:allowBackup="false" android:label="Overlay Foundry • QA 1036" android:icon="@mipmap/foundry_launcher" android:roundIcon="@mipmap/foundry_launcher_round"
+    <application android:name="projekt.substratum.Substratum" tools:replace="android:allowBackup" android:allowBackup="false" android:label="Overlay Foundry • QA 1037" android:icon="@mipmap/foundry_launcher" android:roundIcon="@mipmap/foundry_launcher_round"
         android:theme="@style/AppTheme" android:usesCleartextTraffic="false">
         <activity android:name="projekt.substratum.MainActivity"
                   android:exported="true">

@@ -36,6 +36,8 @@ public final class ModernThemeActivity extends AppCompatActivity {
     private final Map<String,String> targetRestrictions=new HashMap<>();
     private final Map<String,LegacyThemeVariants.Selection> legacyChoices=new HashMap<>();
     private final Map<String,List<LegacyThemeVariants.Dimension>> legacyOptions=new HashMap<>();
+    private final Set<String> expandedVariants=new HashSet<>();
+    private boolean protectedCatalog;
     private LegacyThemeVariants.Assets legacyAssets;
     private final Map<String,Boolean> selectionEligibility=new HashMap<>();
     private LegacyThemeVariants.Dimension legacyBaseOptions;
@@ -108,6 +110,7 @@ public final class ModernThemeActivity extends AppCompatActivity {
         }catch(Exception ignored){}
         try{
             legacyAssets=DeviceThemeCompiler.themeAssets(this,theme);
+            protectedCatalog=legacyAssets.encrypted();
             legacyBaseOptions=LegacyThemeVariants.baseOptions(legacyAssets);
             legacyBase=state==null?"":state.getString("legacy_base","");
         }catch(Exception e){legacyDiscoveryError="Legacy option catalog unavailable";}
@@ -130,6 +133,8 @@ public final class ModernThemeActivity extends AppCompatActivity {
                 eligibleTargets.remove(target);
             }
         }
+        if(state!=null){ArrayList<String> expanded=state.getStringArrayList("foundry_expanded_variants");
+            if(expanded!=null)for(String target:targets)if(expanded.contains(target))expandedVariants.add(target);}
         if(!targets.isEmpty()){
             ArrayList<String> restored=state==null?null:state.getStringArrayList("foundry_targets");
             if(restored==null&&!eligibleTargets.isEmpty()){
@@ -185,6 +190,9 @@ public final class ModernThemeActivity extends AppCompatActivity {
                 selectAllButton=page.findViewById(R.id.foundry_select_all);
                 selectAllButton.setOnClickListener(v->toggleSelectAll());
                 updateSelectionText();
+                TextView protectedNotice=page.findViewById(R.id.foundry_protected_notice);
+                protectedNotice.setTextColor(palette.secondary);
+                protectedNotice.setVisibility(protectedCatalog?View.VISIBLE:View.GONE);
                 bindGlobalBase(page.findViewById(R.id.foundry_base_options));
                 recycler=page.findViewById(R.id.overlayRecyclerView);
                 recycler.setLayoutManager(new LinearLayoutManager(ModernThemeActivity.this));
@@ -278,10 +286,11 @@ public final class ModernThemeActivity extends AppCompatActivity {
         if(recycler!=null&&recycler.getAdapter()!=null)recycler.getAdapter().notifyDataSetChanged();
     }
     private void updateSelectionText(){
-        if(selectionText!=null)selectionText.setText(selectedTargets.size()+" of "+targets.size()+" targets selected"
+        if(selectionText!=null)selectionText.setText(protectedCatalog?targets.size()+" targets":selectedTargets.size()+" of "+targets.size()+" targets selected"
             +(selectedTargets.isEmpty()?"":"  •  Tap the action circle"));
         if(selectAllButton!=null){
             boolean all=!eligibleTargets.isEmpty()&&selectedTargets.size()==eligibleTargets.size();
+            selectAllButton.setVisibility(protectedCatalog?View.GONE:View.VISIBLE);
             selectAllButton.setEnabled(!eligibleTargets.isEmpty());
             selectAllButton.setText(all?"Clear all":"Select all eligible");
             selectAllButton.setContentDescription(all?"Clear all selected theme targets":"Select all theme targets");
@@ -289,7 +298,7 @@ public final class ModernThemeActivity extends AppCompatActivity {
     }
     /** Refresh actual selected-target state after each apply or return, from native OMS. */
     private void refreshStatus(){
-        if(targets.isEmpty()||isFinishing()||isDestroyed())return;
+        if(protectedCatalog||targets.isEmpty()||isFinishing()||isDestroyed())return;
         if(loading){refreshAgain=true;return;}loading=true;
         new Thread(()->{
             Map<String,String> actual=new HashMap<>();
@@ -323,6 +332,7 @@ public final class ModernThemeActivity extends AppCompatActivity {
         for(Map.Entry<String,Integer> choice:choices.entrySet())variants.putInt(choice.getKey(),choice.getValue());
         state.putBundle("foundry_variants",variants);
         state.putString("legacy_base",legacyBase);
+        state.putStringArrayList("foundry_expanded_variants",new ArrayList<>(expandedVariants));
         for(Map.Entry<String,LegacyThemeVariants.Selection> entry:legacyChoices.entrySet()){
             Bundle choice=new Bundle();
             for(Map.Entry<String,String> item:entry.getValue().snapshot().entrySet())choice.putString(item.getKey(),item.getValue());
@@ -375,6 +385,7 @@ public final class ModernThemeActivity extends AppCompatActivity {
             if(extras.isEmpty())text.append("\n\nNo extra theme assets found.");
             else for(String entry:extras)text.append("\n\n").append(entry).append(" • assets detected");
         }
+        if(protectedCatalog)text.append("\n\nProtected theme. Foundry can browse declared targets and option names. Installation requires a licensed integration supported by the theme publisher and compatible with this Android version.");
         if(!legacyDiscoveryError.isEmpty())text.append("\n\n").append(legacyDiscoveryError);
         body.setText(text);body.setPadding(0,px(10),0,0);card.addView(body);return scroll;
     }
@@ -394,6 +405,7 @@ public final class ModernThemeActivity extends AppCompatActivity {
         row.card.setRippleColor(ColorStateList.valueOf(ColorUtils.setAlphaComponent(palette.accent,26)));
         String value=status.getOrDefault(target,"Checking native overlay state…");
         row.state.setText(value);
+        row.state.setVisibility(protectedCatalog?View.GONE:View.VISIBLE);
         projekt.substratum.modernoms.OmsInventory.Entry previous=knownConflicts.get(target);
         row.state.setOnClickListener(previous==null?null:v->{
             if(LegacyFixtureMigration.isKnownPrior(previous))LegacyFixtureMigration.showPriorHelp(this,previous);
@@ -408,9 +420,11 @@ public final class ModernThemeActivity extends AppCompatActivity {
         row.checkbox.setOnCheckedChangeListener(null);row.checkbox.setChecked(active);
         CompoundButtonCompat.setButtonTintList(row.checkbox,ColorStateList.valueOf(active?palette.accent:palette.secondary));
         row.checkbox.setContentDescription("Select "+row.name.getText());
+        row.checkbox.setVisibility(protectedCatalog?View.GONE:View.VISIBLE);
         row.checkbox.setEnabled(compatibleSelection(target));
         row.checkbox.setOnCheckedChangeListener((button,isChecked)->select(target,isChecked));
-        row.itemView.setOnClickListener(v->select(target,!selectedTargets.contains(target)));
+        row.itemView.setClickable(true);
+        row.itemView.setOnClickListener(v->{if(protectedCatalog){toggleVariantDetails(row,target);}else select(target,!selectedTargets.contains(target));});
         row.variantControls.setVisibility(fixture?View.VISIBLE:View.GONE);
         row.legacyControls.removeAllViews();
         row.legacyControls.setVisibility(fixture?View.GONE:View.VISIBLE);
@@ -452,21 +466,24 @@ public final class ModernThemeActivity extends AppCompatActivity {
     }
     private void addLegacyOption(LinearLayout holder,LegacyThemeVariants.Dimension dimension,String current,
                                  java.util.function.Consumer<String> changed){
-        TextView label=new TextView(this);label.setText(dimension.label);label.setTextSize(14);
-        label.setTypeface(null,Typeface.BOLD);label.setTextColor(palette.foreground);
-        holder.addView(label,new LinearLayout.LayoutParams(-1,-2));
+        LinearLayout line=new LinearLayout(this);line.setOrientation(LinearLayout.HORIZONTAL);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        TextView label=new TextView(this);label.setText(dimension.label);label.setTextSize(13);
+        label.setTextColor(palette.secondary);
+        line.addView(label,new LinearLayout.LayoutParams(0,-2,1));
         com.google.android.material.button.MaterialButton select=new com.google.android.material.button.MaterialButton(this);
-        select.setMinHeight(px(48));select.setAllCaps(false);
-        select.setTextColor(palette.foreground);select.setBackgroundTintList(ColorStateList.valueOf(palette.badge));
-        String chosen=dimension.has(current)?dimension.options.get(0).toString():"Unavailable choice • "+current;
-        for(LegacyThemeVariants.Option option:dimension.options)if(option.id.equals(current))chosen=option.toString();
-        select.setText(chosen);select.setContentDescription(dimension.label+": "+chosen);
-        holder.addView(select,new LinearLayout.LayoutParams(-1,-2));
+        select.setMinHeight(px(48));select.setAllCaps(false);select.setTextSize(13);
+        select.setTextColor(palette.foreground);select.setBackgroundTintList(ColorStateList.valueOf(Color.TRANSPARENT));
+        String chosen=dimension.has(current)?dimension.options.get(0).label:"Unavailable choice";
+        for(LegacyThemeVariants.Option option:dimension.options)if(option.id.equals(current))chosen=displayOption(option);
+        select.setText(chosen+"  ▾");select.setMaxLines(2);select.setContentDescription(dimension.label+": "+chosen);
+        line.addView(select,new LinearLayout.LayoutParams(0,-2,1.35f));
+        holder.addView(line,new LinearLayout.LayoutParams(-1,-2));
         select.setOnClickListener(v->{
             String[] names=new String[dimension.options.size()];int checked=-1;
             for(int i=0;i<names.length;i++){
                 LegacyThemeVariants.Option option=dimension.options.get(i);
-                names[i]=option.toString();if(option.id.equals(current))checked=i;
+                names[i]=displayOption(option);if(option.id.equals(current))checked=i;
             }
             new androidx.appcompat.app.AlertDialog.Builder(this).setTitle(dimension.label)
                 .setSingleChoiceItems(names,checked,(d,n)->{
@@ -476,16 +493,39 @@ public final class ModernThemeActivity extends AppCompatActivity {
                 }).setNegativeButton(android.R.string.cancel,null).show();
         });
     }
+    private String displayOption(LegacyThemeVariants.Option option){
+        // A protected theme is explained once at the top, never on every variant.
+        return protectedCatalog?option.label:option.toString();
+    }
+    private void toggleVariantDetails(TargetRow row,String target){
+        if(!target.equals(row.boundTarget))return;
+        if(!expandedVariants.add(target))expandedVariants.remove(target);
+        row.legacyControls.removeAllViews();
+        bindLegacyControls(row,target);
+    }
     private void bindLegacyControls(TargetRow row,String target){
         if(!legacyOptions.containsKey(target)&&legacyAssets!=null)try{
             legacyOptions.put(target,LegacyThemeVariants.targetOptions(legacyAssets,target));
         }catch(Exception e){legacyOptions.put(target,Collections.emptyList());}
         List<LegacyThemeVariants.Dimension> dims=legacyOptions.getOrDefault(target,Collections.emptyList());
         LegacyThemeVariants.Selection choice=legacyChoices.getOrDefault(target,LegacyThemeVariants.Selection.defaults());
+        if(!dims.isEmpty()){
+            boolean expanded=expandedVariants.contains(target);
+            TextView details=new TextView(this);details.setText((expanded?"▾  ":"▸  ")+"Variants ("+dims.size()+")");
+            details.setTextColor(palette.foreground);details.setTypeface(null,Typeface.BOLD);
+            details.setGravity(Gravity.CENTER_VERTICAL);details.setMinHeight(px(48));
+            details.setClickable(true);details.setFocusable(true);
+            details.setContentDescription((expanded?"Collapse ":"Expand ")+"variants for "+row.name.getText());
+            details.setOnClickListener(v->toggleVariantDetails(row,target));
+            row.legacyControls.addView(details,new LinearLayout.LayoutParams(-1,-2));
+            if(!expanded)return;
+        }
+        if(protectedCatalog&&dims.isEmpty()){row.legacyControls.setVisibility(View.GONE);row.itemView.setOnClickListener(null);row.itemView.setClickable(false);return;}
         for(LegacyThemeVariants.Dimension dim:dims)addLegacyOption(row.legacyControls,dim,choice.get(dim.id),id->{
             legacyChoices.put(target,legacyChoices.getOrDefault(target,LegacyThemeVariants.Selection.defaults()).with(dim.id,id));pruneSelection();updateSelectionText();updateHero();
             if(recycler!=null&&recycler.getAdapter()!=null)recycler.getAdapter().notifyDataSetChanged();
         });
+        if(protectedCatalog)return;
         String reason=targetRestrictions.get(target);
         if(reason==null)try{
             reason=legacyAssets==null?"Variant catalog unavailable":LegacyThemeVariants.limitation(legacyAssets,target,selectedLegacy(target));

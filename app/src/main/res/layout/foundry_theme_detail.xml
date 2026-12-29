@@ -16,7 +16,7 @@
         <com.google.android.material.appbar.CollapsingToolbarLayout
             android:id="@+id/collapsing_toolbar_tabbed_layout"
             android:layout_width="match_parent"
-            android:layout_height="170dp"
+            android:layout_height="140dp"
             app:layout_scrollFlags="scroll|exitUntilCollapsed|snap"
             app:expandedTitleMarginStart="20dp"
             app:expandedTitleMarginEnd="132dp"
@@ -53,7 +53,7 @@
                 android:layout_height="wrap_content"
                 android:layout_gravity="bottom|start"
                 android:layout_marginStart="20dp"
-                android:layout_marginBottom="60dp"
+                android:layout_marginBottom="54dp"
                 android:text="CRONCH LABS • THEME"
                 android:maxWidth="198dp"
                 android:ellipsize="end"
