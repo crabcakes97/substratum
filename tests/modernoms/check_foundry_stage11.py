@@ -11,7 +11,7 @@ catalog=read('fragments/ThemeFragment.java');adapter=read('adapters/fragments/th
 checks={
 'five real controlled presets and passed selection':all(n in catalog for n in ['CRONCH Purple','CRONCH Blue','CRONCH Rose','CRONCH Green','CRONCH Amber']) and 'fixture_color_index' in adapter and 'fixture_color_index' in theme,
 'Material You reads only published palette': '@android:color/system_accent1' in (root/'app/src/main/res/values-v31/foundry_palette.xml').read_text() and 'Theme.Material3.DayNight.NoActionBar' in (root/'app/src/main/res/values/styles.xml').read_text(),
-'dedicated bounded header and insets':'170dp' in (root/'app/src/main/res/layout/foundry_theme_detail.xml').read_text() and 'WindowInsets.Type.systemBars()' in theme,
+'dedicated bounded header and insets':next(e for e in ET.parse(root/'app/src/main/res/layout/foundry_theme_detail.xml').iter() if e.get('{http://schemas.android.com/apk/res/android}id')=='@+id/collapsing_toolbar_tabbed_layout').get('{http://schemas.android.com/apk/res/android}layout_height')==('140dp' if int(os.environ.get('FOUNDRY_EXPECTED_VERSION','1030'))>=1037 else '170dp') and 'WindowInsets.Type.systemBars()' in theme and 'WindowInsets.Type.displayCutout()' in theme,
 'five real art vectors':all((root/'app/src/main/res/drawable'/('foundry_palette_'+n+'.xml')).exists() for n in ['purple','blue','rose','green','amber']),
 
 'original Theme and Manager circular sheets':'MaterialSheetFab<' in theme and 'showSheet()' in theme and 'MaterialSheetFab<' in mgr and 'showSheet()' in mgr,
