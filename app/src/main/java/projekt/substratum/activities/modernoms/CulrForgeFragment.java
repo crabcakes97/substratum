@@ -20,7 +20,10 @@ public final class CulrForgeFragment extends Fragment {
     private LinearLayout swatches;
     private EditText seed;
     private Spinner style;
-    private MaterialButton inspect,apply,restore;
+    private MaterialButton inspect,apply,restore,connect;
+    private String attemptedBackend;
+    private TextView backendStatus;
+    private boolean backendVerified;
     private CulrSystemPalette palette;
     private SystemPaletteTransaction.Snapshot verified;
     private boolean busy;
@@ -41,11 +44,11 @@ public final class CulrForgeFragment extends Fragment {
         TextView head=text(title,20);head.setTypeface(null,android.graphics.Typeface.BOLD);group.addView(head);group.addView(text(description,14));return group;
     }
     @Override public View onCreateView(@NonNull LayoutInflater inflater,ViewGroup container,Bundle state){
-        palette=new CulrSystemPalette(requireContext());verified=null;busy=false;
+        palette=new CulrSystemPalette(requireContext());verified=null;busy=false;attemptedBackend=null;backendVerified=false;
         ScrollView scroll=new ScrollView(requireContext());scroll.setFillViewport(true);scroll.setBackgroundColor(FoundryLocalAppearance.color(requireContext(),R.color.foundry_surface));
         LinearLayout body=new LinearLayout(requireContext());body.setOrientation(LinearLayout.VERTICAL);body.setPadding(dp(16),dp(16),dp(16),dp(16));scroll.addView(body);
         LinearLayout nativePanel=section(body,"CULR FORGE · System palette","Material You customization, built into Overlay Foundry. Android generates Material You colors from a seed and supported style. This experimental direct path uses Android's color preference; no overlay-policy edits. Some OEMs do not expose the AOSP path.");
-        status=text("Inspect system compatibility before applying.",14);status.setPadding(0,dp(12),0,dp(8));nativePanel.addView(status);
+        status=text("Checking system compatibility…",14);status.setPadding(0,dp(8),0,dp(8));
         nativePanel.addView(text("Observed Android tones (app resources) • refresh reads, Apply changes",12));
         swatches=new LinearLayout(requireContext());swatches.setOrientation(LinearLayout.VERTICAL);nativePanel.addView(swatches);
         seed=new EditText(requireContext());seed.setSingleLine(true);seed.setHint("System seed #RRGGBB");seed.setContentDescription("System color seed");
@@ -74,17 +77,14 @@ public final class CulrForgeFragment extends Fragment {
             public void onItemSelected(AdapterView<?> parent,View v,int position,long id){if(isAdded())requireContext().getSharedPreferences("culr_system_draft",0).edit().putInt("style",position).apply();}
             public void onNothingSelected(AdapterView<?> parent){}
         });
-        inspect=button(nativePanel,"Inspect / refresh system palette",this::refresh);
+        backendStatus=text("Checking backend…",14);nativePanel.addView(backendStatus);
+        inspect=button(nativePanel,"Inspect / refresh system palette",this::requestRefresh);
+        nativePanel.addView(status);
         apply=button(nativePanel,"Apply Android Material You",this::confirmApply);
         restore=button(nativePanel,"Restore original system palette",this::confirmRestore);
-        button(nativePanel,"Connect Shizuku",()->{
-            ShizukuBridge.request(requireContext());status.setText("Waiting for Shizuku permission/service…");
-            final Handler handler=new Handler(Looper.getMainLooper());
-            handler.postDelayed(new Runnable(){int tries=0;public void run(){
-                if(!isAdded()||status==null)return;
-                if(ShizukuBridge.connected()){refresh();return;}
-                if(++tries<12)handler.postDelayed(this,1000);else status.setText(ShizukuBridge.status()+" • inspect again after connecting");
-            }},1000);
+        connect=button(nativePanel,"Connect Shizuku",()->{
+            ShizukuBridge.request(requireContext());
+            backendStatus.setText(ShizukuBridge.status());
         });
         button(nativePanel,"Open Android wallpaper settings",()->{
             try{startActivity(Intent.createChooser(new Intent(Intent.ACTION_SET_WALLPAPER),"Open Android wallpaper settings"));}catch(ActivityNotFoundException e){Toast.makeText(requireContext(),"No wallpaper chooser available",Toast.LENGTH_LONG).show();}
@@ -117,13 +117,57 @@ public final class CulrForgeFragment extends Fragment {
             }
         }
     }
+    @Override public void onResume(){
+        super.onResume();
+        if(status==null)return;
+        attemptedBackend=null;verified=null;
+        ModernOmsFragment.ensureRoot((projekt.substratum.MainActivity)requireActivity());
+        onBackendChanged();
+    }
+    /** Reuse Manager's authorized identity scan instead of a second root or
+     * Shizuku permission path. A transport change invalidates the preview. */
+    public void onBackendChanged(){
+        if(!isAdded()||status==null||backendStatus==null)return;
+        boolean now=ModernOmsFragment.hasVerifiedBackend();
+        String backend=OmsReadOnlyProbe.backend();
+        backendStatus.setText(ModernOmsFragment.backendStatus());
+        if(connect!=null){
+            connect.setText(ShizukuBridge.connected()?"Shizuku connected":"Connect Shizuku");
+            connect.setEnabled(!busy&&!ShizukuBridge.connected()&&!ShizukuBridge.pending());
+        }
+        if(!now){
+            if(backendVerified){verified=null;attemptedBackend=null;}
+            backendVerified=false;
+            if(!busy)status.setText("Waiting for verified root or Shizuku. Inspect retries the backend check.");
+            updateButtons();return;
+        }
+        backendVerified=true;
+        if(verified!=null&&!backend.equals(verified.backend))verified=null;
+        if(!busy&&!backend.equals(attemptedBackend)){
+            attemptedBackend=backend;refresh();
+        }
+        updateButtons();
+    }
+    private void requestRefresh(){
+        if(busy)return;
+        verified=null;attemptedBackend=null;
+        if(ModernOmsFragment.hasVerifiedBackend())onBackendChanged();
+        else{
+            status.setText("Checking root or Shizuku…");
+            ModernOmsFragment.refreshBackend((projekt.substratum.MainActivity)requireActivity());
+        }
+    }
     private void updateButtons(){
         if(apply==null)return;
-        inspect.setEnabled(!busy);apply.setEnabled(!busy&&verified!=null&&verified.ready()&&!palette.hasRecord());restore.setEnabled(!busy&&palette.hasRecord());
+        boolean ready=backendVerified&&verified!=null&&verified.ready()&&OmsReadOnlyProbe.backend().equals(verified.backend);
+        inspect.setEnabled(!busy);
+        apply.setEnabled(!busy&&ready&&!palette.hasRecord());
+        restore.setEnabled(!busy&&ready&&palette.hasRecord());
+        if(connect!=null)connect.setEnabled(!busy&&!ShizukuBridge.connected()&&!ShizukuBridge.pending());
     }
     private void refresh(){operate("Inspecting Android palette…",()->null);}
     private void confirmApply(){
-        if(busy||verified==null||!verified.ready())return;
+        if(busy||!backendVerified||verified==null||!verified.ready()||!OmsReadOnlyProbe.backend().equals(verified.backend))return;
         final String hex;
         try{hex=CronchTonalPalette.hex(CronchTonalPalette.parse(seed.getText().toString()));}catch(IllegalArgumentException e){seed.setError(e.getMessage());return;}
         String variant=(String)style.getSelectedItem();SystemPaletteTransaction.Snapshot expected=verified;
@@ -135,7 +179,7 @@ public final class CulrForgeFragment extends Fragment {
             }).show();
     }
     private void confirmRestore(){
-        if(busy||!palette.hasRecord())return;
+        if(busy||!backendVerified||verified==null||!verified.ready()||!OmsReadOnlyProbe.backend().equals(verified.backend)||!palette.hasRecord())return;
         new MaterialAlertDialogBuilder(requireContext()).setTitle("Restore original system palette?")
             .setMessage("Uses only CULR's saved color preference. If the setting changed elsewhere, restore will refuse rather than overwrite it.")
             .setNegativeButton(android.R.string.cancel,null).setPositiveButton("Restore",(d,w)->operate("Restoring original color preference…",palette::restore)).show();
@@ -148,8 +192,8 @@ public final class CulrForgeFragment extends Fragment {
             String outcome=null;SystemPaletteTransaction.Snapshot snapshot;
             try{outcome=operation.get();snapshot=outcome==null?context.inspect():context.latest();}catch(Exception x){snapshot=new SystemPaletteTransaction.Snapshot(null,null,"unknown","Palette operation unavailable");}
             final String result=outcome;final SystemPaletteTransaction.Snapshot post=snapshot;
-            main.post(()->{if(!isAdded()||status==null||token!=generation)return;busy=false;verified=post;status.setText((result==null?"":result+"\n")+context.status(post)+"\nBackend: "+post.backend+(post.palette==null?"":"\nFramework 500-tone readback: "+post.palette));paintColors();updateButtons();if(localStatus!=null)localStatus.setText(FoundryLocalAppearance.status(requireContext()));((projekt.substratum.MainActivity)requireActivity()).refreshModernChrome();});
+            main.post(()->{if(!isAdded()||status==null||token!=generation)return;busy=false;verified=post;status.setText((result==null?"":result+"\n")+context.status(post)+"\nBackend: "+post.backend+(post.palette==null?"":"\nFramework 500-tone readback: "+post.palette));paintColors();updateButtons();if(localStatus!=null)localStatus.setText(FoundryLocalAppearance.status(requireContext()));((projekt.substratum.MainActivity)requireActivity()).refreshModernChrome();onBackendChanged();});
         });
     }
-    @Override public void onDestroyView(){generation++;status=null;draftColor=null;localStatus=null;swatches=null;apply=null;inspect=null;restore=null;seed=null;style=null;super.onDestroyView();}
+    @Override public void onDestroyView(){generation++;backendStatus=null;connect=null;attemptedBackend=null;backendVerified=false;status=null;draftColor=null;localStatus=null;swatches=null;apply=null;inspect=null;restore=null;seed=null;style=null;super.onDestroyView();}
 }

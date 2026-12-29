@@ -36,6 +36,7 @@ public final class ModernOmsFragment extends Fragment {
         if(host.isFinishing()||host.isDestroyed())return;
         Fragment f=host.getSupportFragmentManager().findFragmentById(R.id.main);
         if(f instanceof ModernOmsFragment)((ModernOmsFragment)f).render();
+        else if(f instanceof CulrForgeFragment)((CulrForgeFragment)f).onBackendChanged();
     }
     /**
      * Called from actual foreground/fragment resume, not pre-window onCreate.
@@ -43,6 +44,7 @@ public final class ModernOmsFragment extends Fragment {
      * follow-up if the root grant dialog overlapped the first probe.
      */
     public static void ensureRoot(MainActivity host){requestScan(host,false);}
+    public static void refreshBackend(MainActivity host){requestScan(host,true);}
     private static void requestScan(MainActivity host,boolean explicit){
         if(host.isFinishing()||host.isDestroyed())return;
         foregroundHost=new java.lang.ref.WeakReference<>(host);

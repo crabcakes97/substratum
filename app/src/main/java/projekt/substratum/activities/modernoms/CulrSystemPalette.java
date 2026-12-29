@@ -75,6 +75,8 @@ final class CulrSystemPalette {
     private SystemPaletteTransaction.Snapshot inspectNative(){
         if(Process.myUid()/100000!=0)return unavailable("Only primary Android user 0 is supported");
         if(Build.VERSION.SDK_INT<31||Build.VERSION.SDK_INT>37)return unavailable("Android version outside QA matrix");
+        OmsReadOnlyProbe.Result identity=OmsReadOnlyProbe.paletteIdentity();
+        if(!OmsReadOnlyProbe.uidAccepted(identity.code,identity.out))return unavailable("Root or Shizuku UID not verified (exit "+identity.code+")");
         OmsReadOnlyProbe.Result user=OmsReadOnlyProbe.paletteCommand("culr current 0",0);
         if(user.code!=0||!"0".equals(user.out.trim()))return unavailable("Current Android user not verified as 0");
         OmsReadOnlyProbe.Result profiles=OmsReadOnlyProbe.paletteCommand("culr users 0",0);

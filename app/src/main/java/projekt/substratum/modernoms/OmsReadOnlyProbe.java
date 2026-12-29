@@ -85,6 +85,9 @@ public final class OmsReadOnlyProbe {
     }
     /** CULR's bounded command uses Android's settings service, not the OMS
      * toggle planner. Both transports retain exact current-user and setting checks. */
+    public static Result paletteIdentity(){
+        try(Session ignored=pin()){return run(30,"su","-c","/system/bin/id -u");}
+    }
     public static Result paletteCommand(String request,int user){
         try(Session ignored=pin()){
             String[] argv=SystemPalettePolicy.command(request,user);
