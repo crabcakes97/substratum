@@ -38,6 +38,12 @@ public final class ModernThemeActivity extends AppCompatActivity {
     private final Map<String,List<LegacyThemeVariants.Dimension>> legacyOptions=new HashMap<>();
     private final Set<String> expandedVariants=new HashSet<>();
     private boolean protectedCatalog;
+    private static final int LEGACY_AUTH_REQUEST=4107;
+    private TextView publisherNotice;
+    private int requestedPublisherSignature;
+    private long requestedPublisherUpdate;
+    private boolean publisherRequestPending;
+    private String publisherStatus="Check whether the installed theme authorizes Foundry.";
     private LegacyThemeVariants.Assets legacyAssets;
     private final Map<String,Boolean> selectionEligibility=new HashMap<>();
     private LegacyThemeVariants.Dimension legacyBaseOptions;
@@ -133,6 +139,12 @@ public final class ModernThemeActivity extends AppCompatActivity {
                 eligibleTargets.remove(target);
             }
         }
+        if(state!=null){
+            publisherRequestPending=state.getBoolean("publisher_request_pending");
+            requestedPublisherSignature=state.getInt("publisher_signature");
+            requestedPublisherUpdate=state.getLong("publisher_updated");
+            publisherStatus=state.getString("publisher_status",publisherStatus);
+        }
         if(state!=null){ArrayList<String> expanded=state.getStringArrayList("foundry_expanded_variants");
             if(expanded!=null)for(String target:targets)if(expanded.contains(target))expandedVariants.add(target);}
         if(!targets.isEmpty()){
@@ -190,9 +202,17 @@ public final class ModernThemeActivity extends AppCompatActivity {
                 selectAllButton=page.findViewById(R.id.foundry_select_all);
                 selectAllButton.setOnClickListener(v->toggleSelectAll());
                 updateSelectionText();
-                TextView protectedNotice=page.findViewById(R.id.foundry_protected_notice);
-                protectedNotice.setTextColor(palette.secondary);
-                protectedNotice.setVisibility(protectedCatalog?View.VISIBLE:View.GONE);
+                publisherNotice=page.findViewById(R.id.foundry_protected_notice);
+                publisherNotice.setTextColor(palette.secondary);
+                publisherNotice.setVisibility(protectedCatalog?View.VISIBLE:View.GONE);
+                updatePublisherNotice();
+                Button authorize=page.findViewById(R.id.foundry_authorize_theme);
+                authorize.setVisibility(protectedCatalog?View.VISIBLE:View.GONE);
+                authorize.setEnabled(!publisherRequestPending);
+                authorize.setOnClickListener(v->requestPublisherAuthorization());
+                Button original=page.findViewById(R.id.foundry_open_legacy_engine);
+                original.setVisibility(protectedCatalog&&originalEngineIntent()!=null?View.VISIBLE:View.GONE);
+                original.setOnClickListener(v->openOriginalEngine());
                 bindGlobalBase(page.findViewById(R.id.foundry_base_options));
                 recycler=page.findViewById(R.id.overlayRecyclerView);
                 recycler.setLayoutManager(new LinearLayoutManager(ModernThemeActivity.this));
@@ -332,6 +352,10 @@ public final class ModernThemeActivity extends AppCompatActivity {
         for(Map.Entry<String,Integer> choice:choices.entrySet())variants.putInt(choice.getKey(),choice.getValue());
         state.putBundle("foundry_variants",variants);
         state.putString("legacy_base",legacyBase);
+        state.putBoolean("publisher_request_pending",publisherRequestPending);
+        state.putInt("publisher_signature",requestedPublisherSignature);
+        state.putLong("publisher_updated",requestedPublisherUpdate);
+        state.putString("publisher_status",publisherStatus);
         state.putStringArrayList("foundry_expanded_variants",new ArrayList<>(expandedVariants));
         for(Map.Entry<String,LegacyThemeVariants.Selection> entry:legacyChoices.entrySet()){
             Bundle choice=new Bundle();
@@ -385,7 +409,7 @@ public final class ModernThemeActivity extends AppCompatActivity {
             if(extras.isEmpty())text.append("\n\nNo extra theme assets found.");
             else for(String entry:extras)text.append("\n\n").append(entry).append(" • assets detected");
         }
-        if(protectedCatalog)text.append("\n\nProtected theme. Foundry can browse declared targets and option names. Installation requires a licensed integration supported by the theme publisher and compatible with this Android version.");
+        if(protectedCatalog)text.append("\n\nProtected theme. Check theme authorization directly from the installed publisher using Foundry's real identity. The original Substratum engine remains an option if installed. This check does not install an overlay.");
         if(!legacyDiscoveryError.isEmpty())text.append("\n\n").append(legacyDiscoveryError);
         body.setText(text);body.setPadding(0,px(10),0,0);card.addView(body);return scroll;
     }
@@ -492,6 +516,76 @@ public final class ModernThemeActivity extends AppCompatActivity {
                     if(LegacyThemeVariants.BASE.equals(dimension.id))bindGlobalBase(holder);
                 }).setNegativeButton(android.R.string.cancel,null).show();
         });
+    }
+    private void updatePublisherNotice(){
+        if(publisherNotice!=null)publisherNotice.setText(publisherStatus);
+        View button=findViewById(R.id.foundry_authorize_theme);
+        if(button!=null)button.setEnabled(!publisherRequestPending);
+    }
+    @SuppressWarnings("deprecation")
+    private android.content.pm.PackageInfo packageIdentity(String pkg)throws android.content.pm.PackageManager.NameNotFoundException{
+        // The official theme template reports its real package signature hash in the Activity result.
+        return getPackageManager().getPackageInfo(pkg,android.content.pm.PackageManager.GET_SIGNATURES);
+    }
+    @SuppressWarnings("deprecation")
+    private static int firstSignatureHash(android.content.pm.PackageInfo info){
+        if(info.signatures==null||info.signatures.length!=1||info.signatures[0]==null)
+            throw new IllegalArgumentException("Unrecognized signing identity");
+        return info.signatures[0].hashCode();
+    }
+    private void requestPublisherAuthorization(){
+        if(!protectedCatalog||publisherRequestPending)return;
+        try{
+            android.content.Intent request=new android.content.Intent(projekt.substratum.common.References.SUBSTRATUM_THEME)
+                    .setPackage(theme).addCategory(android.content.Intent.CATEGORY_DEFAULT);
+            // Resolve only the selected installed theme's exported, declared activity.
+            android.content.pm.ResolveInfo handler=getPackageManager().resolveActivity(request,android.content.pm.PackageManager.MATCH_DEFAULT_ONLY);
+            if(handler==null||handler.activityInfo==null||!handler.activityInfo.exported||!theme.equals(handler.activityInfo.packageName))
+                throw new IllegalArgumentException("Theme has no available launcher");
+            request.setComponent(new android.content.ComponentName(theme,handler.activityInfo.name));
+            android.content.pm.PackageInfo publisher=packageIdentity(theme);
+            requestedPublisherSignature=firstSignatureHash(publisher);
+            requestedPublisherUpdate=publisher.lastUpdateTime;
+            // Honest fork identity. No impersonation, key requests, certificate claims or broadcasts.
+            request.putExtra(projekt.substratum.common.Internal.THEME_CALLER,getPackageName());
+            request.putExtra(projekt.substratum.common.Internal.THEME_HASHPASSTHROUGH,firstSignatureHash(packageIdentity(getPackageName())));
+            request.putExtra(projekt.substratum.common.Internal.THEME_CERTIFIED,false);
+            publisherRequestPending=true;publisherStatus="Waiting for the installed theme to respond…";updatePublisherNotice();
+            startActivityForResult(request,LEGACY_AUTH_REQUEST);
+        }catch(Exception e){
+            publisherRequestPending=false;publisherStatus="Theme launcher unavailable for Foundry.";updatePublisherNotice();
+        }
+    }
+    @Override protected void onActivityResult(int requestCode,int resultCode,android.content.Intent data){
+        super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode!=LEGACY_AUTH_REQUEST||!publisherRequestPending)return;
+        publisherRequestPending=false;
+        boolean accepted=false;
+        try{
+            android.content.pm.PackageInfo current=packageIdentity(theme);
+            accepted=data!=null&&requestedPublisherSignature!=0&&resultCode==requestedPublisherSignature
+                &&firstSignatureHash(current)==requestedPublisherSignature&&current.lastUpdateTime==requestedPublisherUpdate
+                &&theme.equals(data.getStringExtra(projekt.substratum.common.Internal.THEME_PID))
+                &&data.hasExtra(projekt.substratum.common.Internal.THEME_PIRACY_CHECK)
+                &&!data.getBooleanExtra(projekt.substratum.common.Internal.THEME_PIRACY_CHECK,true);
+        }catch(Exception ignored){accepted=false;}
+        // Never read, log, store or forward encryption secrets. The authorization evidence is
+        // distinct from resource compilation and does not grant new resource access itself.
+        publisherStatus=accepted?"Theme accepted Foundry. Encrypted resource compilation is not yet supported."
+                :"Theme did not return a verified authorization. Use its supported original engine if available.";
+        requestedPublisherSignature=0;requestedPublisherUpdate=0;updatePublisherNotice();
+    }
+    private android.content.Intent originalEngineIntent(){
+        for(String pkg:new String[]{"projekt.substratum","projekt.substratum.lite"}){
+            android.content.Intent launch=getPackageManager().getLaunchIntentForPackage(pkg);
+            if(launch!=null&&launch.getComponent()!=null&&pkg.equals(launch.getComponent().getPackageName()))return launch;
+        }
+        return null;
+    }
+    private void openOriginalEngine(){
+        android.content.Intent launch=originalEngineIntent();
+        if(launch!=null)try{startActivity(launch);return;}catch(Exception ignored){}
+        Toast.makeText(this,"Original Substratum is not available",Toast.LENGTH_SHORT).show();
     }
     private String displayOption(LegacyThemeVariants.Option option){
         // A protected theme is explained once at the top, never on every variant.

@@ -35,9 +35,29 @@
         android:layout_marginStart="20dp"
         android:layout_marginEnd="20dp"
         android:layout_marginBottom="8dp"
-        android:text="Protected theme · browse variants. Licensed integration required to install."
+        android:text="Check whether the installed theme authorizes Foundry."
         android:textSize="13sp"
         android:visibility="gone" />
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/foundry_authorize_theme"
+        style="@style/Widget.Material3.Button.TextButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:minHeight="48dp"
+        android:text="Check theme authorization"
+        android:visibility="gone"/>
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/foundry_open_legacy_engine"
+        style="@style/Widget.Material3.Button.TextButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:minHeight="48dp"
+        android:text="Open original Substratum"
+        android:visibility="gone"/>
     <LinearLayout
         android:id="@+id/foundry_base_options"
         android:layout_width="match_parent"

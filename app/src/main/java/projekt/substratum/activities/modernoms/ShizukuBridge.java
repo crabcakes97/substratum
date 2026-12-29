@@ -58,7 +58,7 @@ public final class ShizukuBridge {
         try{
             if(!Shizuku.pingBinder()||Shizuku.getVersion()<13||Shizuku.checkSelfPermission()!=PackageManager.PERMISSION_GRANTED)return;
             binding=true;
-            Shizuku.bindUserService(new Shizuku.UserServiceArgs(new ComponentName(context,NativeShellService.class.getName())).tag("foundry_oms_"+(android.os.Process.myUid()/100000)).processNameSuffix("foundry_oms").daemon(false).version(1037),connection);
+            Shizuku.bindUserService(new Shizuku.UserServiceArgs(new ComponentName(context,NativeShellService.class.getName())).tag("foundry_oms_"+(android.os.Process.myUid()/100000)).processNameSuffix("foundry_oms").daemon(false).version(1038),connection);
             new Handler(Looper.getMainLooper()).postDelayed(()->{if(binding&&!connected()){binding=false;failedBinding=true;changed();}},12000);
         }catch(Exception e){binding=false;failedBinding=true;changed();}
     }
