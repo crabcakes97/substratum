@@ -42,7 +42,7 @@ python3 tests/modernoms/check_foundry_1033.py
 python3 tests/modernoms/check_foundry_1034.py
 python3 tests/modernoms/check_foundry_1035.py
 bash tests/modernoms/run_legacy_variants.sh
-FOUNDRY_EXPECTED_VERSION=1036 FOUNDRY_EXPECTED_STAGE=17 bash tests/modernoms/run_foundry_1028.sh
+FOUNDRY_EXPECTED_VERSION=1036 FOUNDRY_EXPECTED_STAGE=18 bash tests/modernoms/run_foundry_1028.sh
 # Native manager command grammar and dump verification regression
 mkdir -p "$w/native-tests"
 "$JAVA_HOME/bin/javac" --release 8 -d "$w/native-tests" app/src/main/java/projekt/substratum/modernoms/*.java tests/modernoms/NativeOverlayPolicyTest1031.java tests/modernoms/NativeManagerSelectionTest1032.java tests/modernoms/NativeOverlayDiagnosticTest1033.java tests/modernoms/CronchTonalPaletteTest1033.java tests/modernoms/FoundryAppearanceRolesTest1034.java tests/modernoms/OverlayDisplayLabelTest1034.java tests/modernoms/SystemPaletteTransactionTest1035.java tests/modernoms/FoundryNavigationPlanTest1035.java tests/modernoms/Foundry1036Test.java
